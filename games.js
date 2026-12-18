@@ -1,0 +1,23 @@
+// ===== THE GAME LIST =====
+// To add a game, copy one of the blocks below, paste it at the end of the list,
+// and change the details. "url" is the address of the game itself.
+window.GAMES = [
+  {
+    id: "skullrun",
+    title: "SKULLRUN",
+    by: "eliascapital",
+    url: "https://eliascapital.github.io/skullrun/play/",
+    thumb: "img/skullrun.webp",
+    blurb: "A runaway skull escapes a haunted crypt. 100 levels, bosses, a skin shop, THE HORDE and multiplayer.",
+    controls: "Move: A/D or ←/→ · Jump: Space/W/↑ · Dash: Shift/X"
+  },
+  {
+    id: "hallow-heads",
+    title: "Hallow Heads",
+    by: "oliverbeals46-cell",
+    url: "https://oliverbeals46-cell.github.io/game-10/",
+    thumb: "img/hallowheads.png",
+    blurb: "A creepy obby. Swap your head, run, jump and dash through each level to reach the glowing portal.",
+    controls: "Move: ←/→ · Jump: ↑/Space · Attack: X · Dash: C · Pause: Esc"
+  }
+];

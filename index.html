@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greek Olives</title>
+<link rel="icon" href="img/olive.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img class="logo pixel" src="img/olive.svg" alt="Greek Olives logo"><h1>GREEK <span>OLIVES</span></h1></a>
+  <nav><span id="count"></span></nav>
+</header>
+<main>
+  <section class="hero">
+    <img class="logo pixel" src="img/olive.svg" alt="">
+    <div>
+      <h2>Pick a game.</h2>
+      <p>Every game plays right here on the site. Click one to start.</p>
+    </div>
+  </section>
+  <section class="grid" id="grid"></section>
+</main>
+<footer>Made by eliascapital &amp; oliverbeals46-cell</footer>
+<script src="games.js"></script>
+<script>
+  const grid = document.getElementById("grid");
+  for (const g of window.GAMES) {
+    const a = document.createElement("a");
+    a.className = "card";
+    a.href = "play.html?game=" + encodeURIComponent(g.id);
+    a.innerHTML = '<img class="pixel" alt=""><div class="info"><h3></h3><span class="by"></span><p></p></div>';
+    a.querySelector("img").src = g.thumb;
+    a.querySelector("h3").textContent = g.title;
+    a.querySelector(".by").textContent = "by " + g.by;
+    a.querySelector("p").textContent = g.blurb;
+    grid.appendChild(a);
+  }
+  document.getElementById("count").textContent = window.GAMES.length + " GAMES";
+</script>
+</body>
+</html>

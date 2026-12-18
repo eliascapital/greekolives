@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Greek Olives</title>
+<link rel="icon" href="img/olive.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img class="logo pixel" src="img/olive.svg" alt="Greek Olives logo"><h1>GREEK <span>OLIVES</span></h1></a>
+  <nav><a href="./">← ALL GAMES</a></nav>
+</header>
+<main>
+  <div class="player-top">
+    <h2 id="title">Loading…<span class="by" id="by"></span></h2>
+    <button class="btn" id="fs" type="button">⛶ Fullscreen</button>
+    <a class="btn ghost" id="newtab" target="_blank" rel="noopener">Open in new tab</a>
+  </div>
+  <div id="stage"></div>
+  <div class="controls" id="controls"></div>
+</main>
+<script src="games.js"></script>
+<script>
+  const id = new URLSearchParams(location.search).get("game");
+  const game = window.GAMES.find(g => g.id === id);
+  if (!game) { location.replace("./"); }
+  else {
+    document.title = game.title + " · Greek Olives";
+    document.getElementById("title").firstChild.textContent = game.title;
+    document.getElementById("by").textContent = "by " + game.by;
+    document.getElementById("controls").textContent = game.controls || "";
+    document.getElementById("newtab").href = game.url;
+    const stage = document.getElementById("stage");
+    const frame = document.createElement("iframe");
+    frame.src = game.url;
+    frame.title = game.title;
+    frame.allow = "fullscreen; autoplay; gamepad; clipboard-write";
+    frame.allowFullscreen = true;
+    frame.addEventListener("load", () => frame.focus());
+    stage.appendChild(frame);
+    stage.addEventListener("pointerdown", () => frame.focus());
+    document.getElementById("fs").addEventListener("click", () => {
+      const el = stage;
+      (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+      frame.focus();
+    });
+  }
+</script>
+</body>
+</html>
