@@ -33,7 +33,7 @@
     const a = document.createElement("a");
     a.className = "card";
     a.href = "play.html?game=" + encodeURIComponent(g.id);
-    a.innerHTML = '<img class="pixel" alt=""><div class="info"><h3></h3><span class="by"></span><p></p></div>';
+    a.innerHTML = '<img alt=""><div class="info"><h3></h3><span class="by"></span><p></p></div>';
     a.querySelector("img").src = g.thumb;
     a.querySelector("h3").textContent = g.title;
     a.querySelector(".by").textContent = "by " + g.by;

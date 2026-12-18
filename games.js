@@ -16,7 +16,7 @@ window.GAMES = [
     title: "Hallow Heads",
     by: "oliverbeals46-cell",
     url: "https://oliverbeals46-cell.github.io/game-10/",
-    thumb: "img/hallowheads.png",
+    thumb: "img/hallowheads.webp",
     blurb: "A creepy obby. Swap your head, run, jump and dash through each level to reach the glowing portal.",
     controls: "Move: ←/→ · Jump: ↑/Space · Attack: X · Dash: C · Pause: Esc"
   }
