@@ -37,3 +37,14 @@ main{max-width:1100px;margin:0 auto;padding:32px 24px 64px}
 .controls{font-size:10px;line-height:2;color:var(--muted);margin-top:18px}
 footer{text-align:center;font-size:9px;color:var(--muted);padding:24px}
 @media (max-width:640px){header h1{font-size:14px}.hero{flex-direction:column;text-align:center}.hero h2{font-size:16px}}
+
+/* featured game card */
+.card{position:relative;overflow:hidden}
+.card.featured{border-color:#e0a920;box-shadow:6px 6px 0 #000,0 0 28px rgba(255,200,60,.35)}
+.card.featured:hover,.card.featured:focus-visible{box-shadow:9px 9px 0 #8a5d00,0 0 40px rgba(255,200,60,.55)}
+.card.featured .info{background:linear-gradient(#2a1418,#1e1220)}
+.card.featured h3{color:#ffe27a;text-shadow:0 0 12px rgba(255,200,60,.5)}
+.card.featured::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.18),transparent);animation:shine 4s ease-in-out infinite}
+@keyframes shine{0%,60%{left:-60%}100%{left:130%}}
+.ribbon{position:absolute;top:12px;left:12px;z-index:2;font-size:9px;padding:7px 9px;color:#1a0e00;background:linear-gradient(#ffe27a,#e0a920);border:3px solid #000;box-shadow:3px 3px 0 #000}

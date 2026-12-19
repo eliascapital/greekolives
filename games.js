@@ -4,6 +4,7 @@
 window.GAMES = [
   {
     id: "skullrun",
+    featured: true,
     title: "SKULLRUN",
     by: "eliascapital",
     url: "https://eliascapital.github.io/skullrun/play/",
