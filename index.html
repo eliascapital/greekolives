@@ -36,7 +36,6 @@
     a.innerHTML = '<img alt=""><div class="info"><h3></h3><span class="by"></span><p></p></div>';
     a.querySelector("img").src = g.thumb;
     a.querySelector("h3").textContent = g.title;
-    if (g.featured) a.insertAdjacentHTML("afterbegin", '<span class="ribbon">★ FEATURED</span>');
     a.querySelector(".by").textContent = "by " + g.by;
     a.querySelector("p").textContent = g.blurb;
     grid.appendChild(a);
