@@ -40,10 +40,5 @@ footer{text-align:center;font-size:9px;color:var(--muted);padding:24px}
 
 /* featured game card */
 .card{position:relative;overflow:hidden}
-.card.featured{border-color:#e0a920;box-shadow:6px 6px 0 #000,0 0 28px rgba(255,200,60,.35)}
-.card.featured:hover,.card.featured:focus-visible{box-shadow:9px 9px 0 #8a5d00,0 0 40px rgba(255,200,60,.55)}
 .card.featured .info{background:linear-gradient(#2a1418,#1e1220)}
 .card.featured h3{color:#ffe27a;text-shadow:0 0 12px rgba(255,200,60,.5)}
-.card.featured::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;pointer-events:none;
-  background:linear-gradient(100deg,transparent,rgba(255,255,255,.18),transparent);animation:shine 4s ease-in-out infinite}
-@keyframes shine{0%,60%{left:-60%}100%{left:130%}}
