@@ -29,5 +29,14 @@ window.GAMES = [
     thumb: "img/treesimulator.webp",
     blurb: "You are a forest, not a person. Grow roots, trade nutrients with fungi and slowly reclaim an abandoned city.",
     controls: "Grow roots: drag from a tree or root · Plant: 2 · Look around: drag or WASD · Zoom: scroll or +/- · Pause: Space"
+  },
+  {
+    id: "spooky-casino",
+    title: "Spooky Casino",
+    by: "oliverbeals46-cell",
+    url: "https://oliverbeals46-cell.github.io/pack-rush/",
+    thumb: "img/spookycasino.webp",
+    blurb: "Walk a haunted casino floor full of ghosts and try your luck at slots, cards, craps, Double or Nothing and more.",
+    controls: "Walk: WASD/arrow keys or tap the floor · Play: E or tap a game"
   }
 ];
