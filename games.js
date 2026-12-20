@@ -20,5 +20,14 @@ window.GAMES = [
     thumb: "img/hallowheads.webp",
     blurb: "A creepy obby. Swap your head, run, jump and dash through each level to reach the glowing portal.",
     controls: "Move: ←/→ · Jump: ↑/Space · Attack: X · Dash: C · Pause: Esc"
+  },
+  {
+    id: "spooky-casino",
+    title: "Spooky Casino",
+    by: "oliverbeals46-cell",
+    url: "https://oliverbeals46-cell.github.io/pack-rush/",
+    thumb: "img/spookycasino.webp",
+    blurb: "Walk a haunted casino floor full of ghosts and try your luck at slots, cards, craps, Double or Nothing and more.",
+    controls: "Walk: WASD/arrow keys or tap the floor · Play: E or tap a game"
   }
 ];
