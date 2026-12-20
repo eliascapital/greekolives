@@ -22,6 +22,15 @@ window.GAMES = [
     controls: "Move: ←/→ · Jump: ↑/Space · Attack: X · Dash: C · Pause: Esc"
   },
   {
+    id: "treesimulator",
+    title: "Tree Simulator",
+    by: "eliascapital",
+    url: "treesimulator/",
+    thumb: "img/treesimulator.webp",
+    blurb: "You are a forest, not a person. Grow roots, trade nutrients with fungi and slowly reclaim an abandoned city.",
+    controls: "Grow roots: drag from a tree or root · Plant: 2 · Look around: drag or WASD · Zoom: scroll or +/- · Pause: Space"
+  },
+  {
     id: "spooky-casino",
     title: "Spooky Casino",
     by: "oliverbeals46-cell",
