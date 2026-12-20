@@ -20,5 +20,14 @@ window.GAMES = [
     thumb: "img/hallowheads.webp",
     blurb: "A creepy obby. Swap your head, run, jump and dash through each level to reach the glowing portal.",
     controls: "Move: ←/→ · Jump: ↑/Space · Attack: X · Dash: C · Pause: Esc"
+  },
+  {
+    id: "treesimulator",
+    title: "Tree Simulator",
+    by: "eliascapital",
+    url: "treesimulator/",
+    thumb: "img/treesimulator.webp",
+    blurb: "You are a forest, not a person. Grow roots, trade nutrients with fungi and slowly reclaim an abandoned city.",
+    controls: "Grow roots: drag from a tree or root · Plant: 2 · Look around: drag or WASD · Zoom: scroll or +/- · Pause: Space"
   }
 ];
