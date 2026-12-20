@@ -8,7 +8,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<script>
+  // Always load the newest site files (never an old saved copy).
+  (function () { var v = Date.now(); document.write('<link rel="stylesheet" href="style.css?v=' + v + '"><script src="games.js?v=' + v + '"><\/script><script src="fresh.js?v=' + v + '"><\/script>'); })();
+</script>
 </head>
 <body>
 <header>
@@ -26,7 +29,6 @@
   <section class="grid" id="grid"></section>
 </main>
 <footer>Made by eliascapital &amp; oliverbeals46-cell</footer>
-<script src="games.js"></script>
 <script>
   const grid = document.getElementById("grid");
   for (const g of window.GAMES) {
@@ -34,13 +36,15 @@
     a.className = "card" + (g.featured ? " featured" : "");
     a.href = "play.html?game=" + encodeURIComponent(g.id);
     a.innerHTML = '<img alt=""><div class="info"><h3></h3><span class="by"></span><p></p></div>';
-    a.querySelector("img").src = g.thumb;
+    a.querySelector("img").src = g.thumb + (g.thumb.includes("?") ? "&" : "?") + "v=" + Date.now();
     a.querySelector("h3").textContent = g.title;
     a.querySelector(".by").textContent = "by " + g.by;
     a.querySelector("p").textContent = g.blurb;
     grid.appendChild(a);
   }
   document.getElementById("count").textContent = window.GAMES.length + " GAMES";
+  // The site got updated (new game, new picture...)? Show the new version.
+  Fresh.watch(["games.js", "./"], () => location.reload());
 </script>
 </body>
 </html>

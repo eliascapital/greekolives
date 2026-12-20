@@ -8,7 +8,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<script>
+  // Always load the newest site files (never an old saved copy).
+  (function () { var v = Date.now(); document.write('<link rel="stylesheet" href="style.css?v=' + v + '"><script src="games.js?v=' + v + '"><\/script><script src="fresh.js?v=' + v + '"><\/script>'); })();
+</script>
 </head>
 <body>
 <header>
@@ -24,7 +27,6 @@
   <div id="stage"></div>
   <div class="controls" id="controls"></div>
 </main>
-<script src="games.js"></script>
 <script>
   const id = new URLSearchParams(location.search).get("game");
   const game = window.GAMES.find(g => g.id === id);
@@ -37,12 +39,17 @@
     document.getElementById("newtab").href = game.url;
     const stage = document.getElementById("stage");
     const frame = document.createElement("iframe");
-    frame.src = game.url;
     frame.title = game.title;
     frame.allow = "fullscreen; autoplay; gamepad; clipboard-write";
     frame.allowFullscreen = true;
     frame.addEventListener("load", () => frame.focus());
     stage.appendChild(frame);
+    // Get the newest version of the game (wait at most 4 s), then start it.
+    Fresh.withTimeout(Fresh.freshen(game.url), 4000).then(() => { frame.src = game.url; });
+    // While playing: if the game or the site gets updated, offer a refresh.
+    const gameUrl = new URL(game.url, location.href).href;
+    Fresh.watch([gameUrl], () => Fresh.toast("This game just got updated!", "Play new version", () => location.reload()));
+    Fresh.watch(["games.js"], () => Fresh.toast("Greek Olives just got updated!", "Refresh", () => location.reload()));
     stage.addEventListener("pointerdown", () => frame.focus());
     document.getElementById("fs").addEventListener("click", () => {
       const el = stage;
