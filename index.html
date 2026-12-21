@@ -10,13 +10,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <script>
   // Always load the newest site files (never an old saved copy).
-  (function () { var v = Date.now(); document.write('<link rel="stylesheet" href="style.css?v=' + v + '"><script src="games.js?v=' + v + '"><\/script><script src="fresh.js?v=' + v + '"><\/script>'); })();
+  (function () { var v = Date.now(); document.write('<link rel="stylesheet" href="style.css?v=' + v + '"><script src="games.js?v=' + v + '"><\/script><script src="fresh.js?v=' + v + '"><\/script><script src="music.js?v=' + v + '"><\/script>'); })();
 </script>
 </head>
 <body>
 <header>
   <a class="brand" href="./"><img class="logo pixel" src="img/olive.svg" alt="Greek Olives logo"><h1>GREEK <span>OLIVES</span></h1></a>
-  <nav><span id="count"></span></nav>
+  <nav><span id="count"></span><button id="music" class="btn ghost music" title="Mute music (M)" aria-label="Mute music">MUSIC</button></nav>
 </header>
 <main>
   <section class="hero">
@@ -44,7 +44,7 @@
   }
   document.getElementById("count").textContent = window.GAMES.length + " GAMES";
   // The site got updated (new game, new picture...)? Show the new version.
-  Fresh.watch(["games.js", "./"], () => location.reload());
+  Fresh.watch(["games.js", "music.js", "./"], () => location.reload());
 </script>
 </body>
 </html>
