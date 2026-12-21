@@ -54,7 +54,7 @@ window.GAMES = [
     by: "eliascapital",
     url: "littleplanet/",
     thumb: "img/littleplanet.webp",
-    blurb: "Mix fire, water, earth and air to discover 79 things, from steam to dragons to rockets. Every discovery shows up on your tiny planet, and you can run around on it.",
+    blurb: "Mix fire, water, earth and air to discover 158 things, from steam to dragons to rockets. Every discovery shows up on your tiny planet, and you can run around on it.",
     controls: "Mix: tap two elements · Run: A/D or ←/→ · Jump: W/Space · Catch falling stars for hints · Music: M"
   },
   {
