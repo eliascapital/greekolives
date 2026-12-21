@@ -49,12 +49,12 @@ window.GAMES = [
     controls: "Pick difficulty on the title screen · Build: 1-9 then click (new forts unlock at waves 5/10/15 and 60/175/350 kills) · Throw: click · Upgrade/sell: click a fort · Next wave: Space · Fast: F · Pause: P"
   },
   {
-    id: "starminer",
-    title: "Star Miner",
+    id: "littleplanet",
+    title: "Little Planet",
     by: "eliascapital",
-    url: "starminer/",
-    thumb: "img/starminer.webp",
-    blurb: "An idle game in space. Tap an asteroid for stardust, build drones, rockets, moon bases and black holes, then go supernova to get even faster.",
-    controls: "Mine: click the asteroid or Space · Buy: click a machine or upgrade · Music: M · Sounds: S"
+    url: "littleplanet/",
+    thumb: "img/littleplanet.webp",
+    blurb: "Mix fire, water, earth and air to discover 79 things, from steam to dragons to rockets. Every discovery shows up on your tiny planet, and you can run around on it.",
+    controls: "Mix: tap two elements · Run: A/D or ←/→ · Jump: W/Space · Catch falling stars for hints · Music: M"
   }
 ];
