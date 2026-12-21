@@ -56,5 +56,14 @@ window.GAMES = [
     thumb: "img/littleplanet.webp",
     blurb: "Mix fire, water, earth and air to discover 79 things, from steam to dragons to rockets. Every discovery shows up on your tiny planet, and you can run around on it.",
     controls: "Mix: tap two elements · Run: A/D or ←/→ · Jump: W/Space · Catch falling stars for hints · Music: M"
+  },
+  {
+    id: "wheelie",
+    title: "Wheelie Game",
+    by: "oliverbeals46-cell",
+    url: "https://oliverbeals46-cell.github.io/Wheelie-Game/",
+    thumb: "img/wheelie.webp",
+    blurb: "Pop a wheelie down a never-ending road and chain tricks into combos. Free Ride, Ride-Out, Police Chase and Obstacle Run, plus a garage full of bikes to buy.",
+    controls: "Wheelie: Space/↑ · Brake: ↓/Shift · Speed: →/← · Tricks: letter keys · Auto balance: B · Auto combo: C · Garage: G"
   }
 ];
