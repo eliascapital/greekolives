@@ -20,7 +20,10 @@ html,body{margin:0;height:100%;background:#0b1222;color:var(--ink);font:12px/1.5
 .sp{flex:1}
 #view{flex:1;position:relative;min-height:0}
 canvas{position:absolute;display:block;cursor:crosshair}
-#bar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:8px;background:var(--panel);border-top:1px solid var(--line)}
+#bar{display:flex;gap:6px;align-items:center;padding:8px;background:var(--panel);border-top:1px solid var(--line)}
+#towers{display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:thin;padding-bottom:2px}
+#towers button{flex:0 0 auto}
+#next{flex:0 0 auto}
 button{font:inherit;font-size:11px;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:6px 10px;cursor:pointer}
 button:hover{background:rgba(255,255,255,.14)}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -39,6 +42,14 @@ button.go small{color:#5a3d00}
 #msg h2{margin:0 0 14px;font-size:22px;font-weight:normal;color:var(--ice);line-height:1.3}
 #msg p{color:var(--dim);font-size:10px;line-height:1.9;margin:0 0 14px}
 #msg .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.grid2 button{text-align:left;padding:10px;display:flex;gap:10px;align-items:center}
+.grid2 button.on{background:#1f4f78;border-color:var(--ice)}
+.grid2 small{color:var(--dim);font-size:8px;line-height:1.6;display:block}
+.ball{width:22px;height:22px;border-radius:50%;flex:0 0 auto;border:2px solid}
+#code{display:flex;gap:6px;justify-content:center;margin-bottom:8px}
+#code input{font:inherit;font-size:11px;width:180px;padding:8px;border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--ink);text-transform:uppercase}
+#codemsg{min-height:14px;font-size:9px;color:var(--gold);margin:0 0 10px}
 #diffs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
 #diffs button{text-align:left;padding:10px}
 #diffs button.on{background:#1f4f78;border-color:var(--ice)}
@@ -74,6 +85,7 @@ button.locked small{color:var(--dim)}
     </div></div>
   </div>
   <div id="bar">
+    <div id="towers"></div>
     <button class="go" id="next" type="button">NEXT WAVE<small>SPACE</small></button>
   </div>
 </div>
@@ -115,16 +127,40 @@ const CASTLE = [1.1 * T, 6.5 * T];
 
 // ---------- Data ----------
 const TOWERS = {
-  fort:  { name: "Snow Fort",  cost: 50,  range: 2.6, rate: 0.75, dmg: 9,  speed: 9,  color: "#e8f4ff", about: "Throws snowballs fast." },
-  frost: { name: "Frost Fort", cost: 70,  range: 2.3, rate: 1.0,  dmg: 4,  speed: 8,  color: "#8fd8ff", slow: 0.5, slowTime: 2, about: "Ice balls slow skeletons." },
-  cata:  { name: "Catapult",   cost: 120, range: 3.6, rate: 2.2,  dmg: 26, speed: 5,  color: "#ffffff", splash: 1.0, about: "Huge snowballs hit a crowd." },
-  icicle:   { name: "Icicle Spire",   cost: 100, unlock: 5,  range: 4.4, rate: 1.7, dmg: 34, speed: 16, color: "#bfefff", pierce: true, about: "Long-range icicles that pierce armor." },
+  fort:     { name: "Snow Fort",      cost: 50,  range: 2.6, rate: 0.75, dmg: 9,  speed: 9,  color: "#e8f4ff", skin: true, about: "Throws snowballs fast." },
+  archer:   { name: "Archer Tower",   cost: 60,  range: 3.3, rate: 0.9,  dmg: 12, speed: 15, color: "#8a5a2b", look: "arrow", r: 3, about: "Fast arrows with long range." },
+  frost:    { name: "Frost Fort",     cost: 70,  range: 2.3, rate: 1.0,  dmg: 4,  speed: 8,  color: "#8fd8ff", slow: 0.5, slowTime: 2, about: "Ice balls slow skeletons." },
+  mine:     { name: "Gold Mine",      cost: 100, unlock: 2,  range: 0, income: 25, about: "Doesn't fight. Digs up +25 snow after every wave (+25 more per level)." },
+  cannon:   { name: "Cannon",         cost: 110, unlock: 3,  range: 3.0, rate: 1.6, dmg: 20, speed: 9, color: "#2b2b2b", splash: 0.8, look: "bomb", r: 6, about: "Cannonballs explode on a group." },
+  cata:     { name: "Catapult",       cost: 120, range: 3.6, rate: 2.2,  dmg: 26, speed: 5,  color: "#ffffff", splash: 1.0, arc: true, about: "Huge snowballs hit a crowd." },
+  icicle:   { name: "Icicle Spire",   cost: 100, unlock: 5,  range: 4.4, rate: 1.7, dmg: 34, speed: 16, color: "#bfefff", pierce: true, look: "icicle", about: "Long-range icicles that pierce armor." },
+  ballista: { name: "Bone Ballista",  cost: 140, kills: 60,  range: 4.8, rate: 2.0, dmg: 30, speed: 14, color: "#efe6cf", line: true, look: "bolt", r: 4, about: "Built from skeleton bones. Bolts skewer a whole line." },
+  laser:    { name: "Laser Turret",   cost: 190, unlock: 8,  range: 3.0, dmg: 10, laser: true, about: "A beam that burns hotter the longer it stays on one skeleton." },
+  bell:     { name: "Holy Bell",      cost: 160, kills: 100, range: 2.0, rate: 2.4, dmg: 14, pulse: true, slow: 1, slowTime: 0.6, ring: "255,209,102", about: "Rings out and stuns every skeleton nearby for a moment." },
   blizzard: { name: "Blizzard Totem", cost: 150, unlock: 10, range: 1.9, rate: 1.3, dmg: 9,  pulse: true, slow: 0.35, slowTime: 1.5, color: "#dff4ff", about: "Blasts every skeleton nearby and chills them." },
-  cocoa:    { name: "Cocoa Cannon",   cost: 180, unlock: 15, range: 2.5, rate: 0.22, dmg: 2, speed: 10, color: "#7a4a2a", burn: 9, about: "Sprays hot cocoa. Burns through any armor." },
-  ballista: { name: "Bone Ballista",  cost: 140, kills: 60,  range: 4.8, rate: 2.0, dmg: 30, speed: 14, color: "#efe6cf", line: true, about: "Built from skeleton bones. Bolts skewer a whole line." },
   golem:    { name: "Snow Golem",     cost: 200, kills: 175, range: 1.35, rate: 1.1, dmg: 48, melee: true, knock: 0.6, about: "Punches skeletons back down the path." },
+  hive:     { name: "Bee Hive",       cost: 170, kills: 250, range: 3.4, rate: 0.5, dmg: 6, speed: 5, color: "#ffd23f", look: "bee", homing: true, r: 3, about: "Sends angry bees that chase skeletons down." },
+  cocoa:    { name: "Cocoa Cannon",   cost: 180, unlock: 15, range: 2.5, rate: 0.22, dmg: 2, speed: 10, color: "#7a4a2a", burn: 9, r: 3.5, about: "Sprays hot cocoa. Burns through any armor." },
+  wizard:   { name: "Wizard Tower",   cost: 240, unlock: 18, range: 3.4, rate: 1.0, dmg: 26, speed: 10, wizard: true, look: "magic", r: 6, about: "Casts a random spell: fireball, frost bolt or chain lightning." },
   aurora:   { name: "Aurora Lantern", cost: 260, kills: 350, range: 3.2, rate: 0.9, dmg: 22, chain: 4, about: "Northern-light beams jump between 4 skeletons and pierce armor." }
 };
+const SND = { cata: 160, frost: 900, icicle: 1400, cocoa: 260, ballista: 200, archer: 1000, cannon: 90, hive: 1800, wizard: 500 };
+
+// ---------- Skins ----------
+function maxBest() { return Math.max(0, ...["snowballsiege-best", "snowballsiege-best-easy", "snowballsiege-best-hard", "snowballsiege-best-nightmare"].map(k => +localStorage.getItem(k) || 0)); }
+function lifeKills() { return +localStorage.getItem("snowballsiege-kills") || 0; }
+const SKINS = [
+  { id: "classic",   name: "Classic",    ball: "#ffffff", edge: "#9bb6d3", hat: "#c0392b", flag: "#ff6b6b", req: "Free", ok: () => true },
+  { id: "candy",     name: "Candy Cane", ball: "#ffffff", edge: "#d62828", stripe: "#d62828", hat: "#d62828", flag: "#2a9d4b", req: "Reach wave 5", ok: () => maxBest() >= 5 },
+  { id: "frostbite", name: "Frostbite",  ball: "#9be7ff", edge: "#2b7bb9", hat: "#1d4e89", flag: "#8fd8ff", req: "Reach wave 10", ok: () => maxBest() >= 10 },
+  { id: "pumpkin",   name: "Pumpkin",    ball: "#ff9a1f", edge: "#a14d00", hat: "#5b2a86", flag: "#ff9a1f", req: "Defeat 500 skeletons in total", ok: () => lifeKills() >= 500 },
+  { id: "golden",    name: "Golden",     ball: "#ffd166", edge: "#b8860b", shine: true, hat: "#b8860b", flag: "#ffd166", req: "Beat wave 20 on Hard or Nightmare", ok: () => localStorage.getItem("snowballsiege-won-hard") === "1" },
+  { id: "kalamata",  name: "Kalamata",   ball: "#4b2a4f", edge: "#24122a", leaf: true, hat: "#6b8e23", flag: "#6b3f7a", req: "Secret code", ok: () => localStorage.getItem("snowballsiege-code-kalamata") === "1" }
+];
+const CODES = { KALAMATA: "kalamata" };
+let skinId = localStorage.getItem("snowballsiege-skin") || "classic";
+function skin() { const k = SKINS.find(x => x.id === skinId); return k && k.ok() ? k : SKINS[0]; }
+
 const TOWER_KEYS = Object.keys(TOWERS);
 const DIFFS = {
   easy:      { name: "EASY",      about: "30 lives, extra snow", hp: 0.75, growth: 1.13, snow: 200, lives: 30, reward: 1.2, armor: 0 },
@@ -159,6 +195,7 @@ function waveList(n) {
 // ---------- State ----------
 let S;
 function reset() {
+  bg = null;
   const D = DIFFS[diff];
   best = +localStorage.getItem(bestKey()) || 0;
   S = { snow: D.snow, lives: D.lives, wave: 0, kills: 0, towers: [], foes: [], shots: [], fx: [], queue: [], spawnT: 0,
@@ -215,7 +252,7 @@ function hud() {
   for (const b of document.querySelectorAll("[data-t]")) {
     const t = b.dataset.t, d = TOWERS[t], open = unlocked(t), i = TOWER_KEYS.indexOf(t) + 1;
     b.classList.toggle("locked", !open);
-    b.innerHTML = (open ? i + " " + d.name.toUpperCase() + "<small>❄ " + d.cost + "</small>" : "🔒 " + d.name.toUpperCase() + "<small>" + lockText(d) + "</small>");
+    b.innerHTML = (open ? (i <= 10 ? i % 10 + " " : "") + d.name.toUpperCase() + "<small>❄ " + d.cost + "</small>" : "🔒 " + d.name.toUpperCase() + "<small>" + lockText(d) + "</small>");
     b.title = open ? d.about : "Unlocks at " + lockText(d).replace("💀 ", "").toLowerCase();
     b.disabled = !open || S.snow < d.cost;
     b.classList.toggle("on", S.build === b.dataset.t);
@@ -265,16 +302,46 @@ function flash(text) {
   clearTimeout(flash.t); flash.t = setTimeout(() => banner.style.opacity = 0, 1600);
 }
 function titleScreen() {
-  showMsg("SNOWBALL<br>SIEGE", "Pick a difficulty. New forts unlock at waves 5, 10 and 15, and at 60, 175 and 350 skeleton kills.", [["PLAY", () => { msg.style.display = "none"; reset(); }, "go"]]);
+  showMsg("SNOWBALL<br>SIEGE", "The skeletons have risen from the frozen graveyard and are marching on your snow castle. Build forts, throw snowballs by clicking, and survive 20 waves. New forts unlock as you survive and as the bones pile up.",
+    [["PLAY", () => { msg.style.display = "none"; reset(); }, "go", "play"], ["SKINS", skinScreen, "", "skins"]]);
   const box = document.createElement("div"); box.id = "diffs";
   msg.querySelector(".row").before(box); diffPicker(box);
+}
+function skinScreen() {
+  showMsg("SKINS", "Skins change your snowballs, your Snow Fort throwers' hats and your castle flag.", [["BACK", titleScreen, "go", "back"]]);
+  const grid = document.createElement("div"); grid.className = "grid2";
+  for (const k of SKINS) {
+    const b = document.createElement("button"), open = k.ok();
+    b.type = "button"; b.className = k.id === skin().id ? "on" : "";
+    b.innerHTML = "<span class='ball'></span><span>" + (open ? "" : "🔒 ") + k.name.toUpperCase() + "<small>" + (k.id === skin().id ? "Equipped" : open ? "Tap to equip" : k.req) + "</small></span>";
+    const ball = b.querySelector(".ball");
+    ball.style.background = k.stripe ? "repeating-linear-gradient(45deg," + k.ball + " 0 4px," + k.stripe + " 4px 8px)" : k.ball;
+    ball.style.borderColor = k.edge;
+    if (!open) b.style.opacity = 0.55;
+    b.onclick = () => { if (!k.ok()) { beep(110, 0.08, "square", 0.04); return; } skinId = k.id; localStorage.setItem("snowballsiege-skin", k.id); bg = null; beep(520, 0.1, "triangle", 0.05, 200); skinScreen(); };
+    grid.appendChild(b);
+  }
+  const code = document.createElement("div"); code.id = "code";
+  code.innerHTML = "<input id='codein' maxlength='16' placeholder='SECRET CODE' aria-label='Secret code' autocomplete='off'><button id='codego' type='button'>ENTER</button>";
+  const note = document.createElement("p"); note.id = "codemsg";
+  const row = msg.querySelector(".row");
+  row.before(grid); row.before(code); row.before(note);
+  const go = () => {
+    const v = $("codein").value.trim().toUpperCase().replace(/\s+/g, ""), id = CODES[v];
+    if (!id) { note.textContent = "Nope, that's not a code."; beep(110, 0.15, "square", 0.04); return; }
+    localStorage.setItem("snowballsiege-code-" + id, "1"); skinId = id; localStorage.setItem("snowballsiege-skin", id); bg = null;
+    beep(660, 0.3, "triangle", 0.06, 400);
+    skinScreen(); $("codemsg").textContent = "Code accepted! " + SKINS.find(k => k.id === id).name.toUpperCase() + " skin unlocked.";
+  };
+  $("codego").onclick = go;
+  $("codein").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
 }
 function showMsg(title, body, buttons) {
   msg.innerHTML = "<div class='box'><h2>" + title + "</h2><p>" + body + "</p><div class='row'></div></div>";
   const row = msg.querySelector(".row");
-  for (const [label, fn, cls] of buttons) {
+  for (const [label, fn, cls, id] of buttons) {
     const b = document.createElement("button");
-    b.type = "button"; b.textContent = label; if (cls) b.className = cls;
+    b.type = "button"; b.textContent = label; if (cls) b.className = cls; if (id) b.id = id;
     b.onclick = fn; row.appendChild(b);
   }
   msg.style.display = "flex";
@@ -319,15 +386,15 @@ cv.addEventListener("pointerdown", e => {
   // Throw a snowball yourself from the castle.
   if (S.throwCD <= 0) {
     S.throwCD = 0.32;
-    shoot(CASTLE[0] + 10, CASTLE[1] - 50, x, y, { dmg: 7, speed: 11, r: 6, color: "#ffffff", manual: true });
+    shoot(CASTLE[0] + 10, CASTLE[1] - 50, x, y, { dmg: 7, speed: 11, r: 6, color: "#ffffff", manual: true, skin: true });
     beep(700, 0.05, "square", 0.03, -300);
   }
 });
 function inBoard(x, y) { return x >= 0 && y >= 0 && x < COLS && y < ROWS; }
 addEventListener("keydown", e => {
-  if (e.repeat) return;
+  if (e.repeat || (e.target && e.target.tagName === "INPUT")) return;
   const k = e.key.toLowerCase();
-  if (k.length === 1 && k >= "1" && k <= "9" && TOWER_KEYS[+k - 1]) setBuild(TOWER_KEYS[+k - 1]);
+  if (k.length === 1 && k >= "0" && k <= "9") setBuild(TOWER_KEYS[k === "0" ? 9 : +k - 1]);
   else if (k === " ") { e.preventDefault(); if (msg.style.display === "none") startWave(); }
   else if (k === "escape") { setBuild(null); select(null); S.build = null; hud(); }
   else if (k === "f") toggleSpeed();
@@ -338,8 +405,9 @@ addEventListener("keydown", e => {
 for (const t of TOWER_KEYS) {
   const b = document.createElement("button");
   b.type = "button"; b.dataset.t = t; b.onclick = () => setBuild(t);
-  $("bar").insertBefore(b, $("next"));
+  $("towers").appendChild(b);
 }
+$("towers").addEventListener("wheel", e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { $("towers").scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
 function diffPicker(box) {
   box.innerHTML = "";
   for (const k in DIFFS) {
@@ -351,13 +419,13 @@ function diffPicker(box) {
     box.appendChild(b);
   }
 }
-diffPicker($("diffs"));
+
 $("next").onclick = startWave;
 function toggleSpeed() { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $("speed").textContent = "▶▶ x" + speed; }
 function togglePause() { paused = !paused; $("pause").textContent = paused ? "▶" : "❚❚"; if (paused) flash("PAUSED"); }
 function toggleSound() { sound = !sound; $("sound").textContent = sound ? "♪ ON" : "♪ OFF"; }
 $("speed").onclick = toggleSpeed; $("pause").onclick = togglePause; $("sound").onclick = toggleSound;
-$("play").onclick = () => { msg.style.display = "none"; reset(); };
+
 
 // ---------- Simulation ----------
 function shoot(x, y, tx, ty, o) {
@@ -377,13 +445,25 @@ function bonesFx(x, y, n = 6) {
     S.fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.7 + Math.random() * 0.4, max: 1.1, color: "#efe6cf", r: 2, bone: true, rot: Math.random() * 6, grav: 380 });
   }
 }
+function zap(tw, target, n, dmg, purple) {
+  const pts = [[tw.x, tw.y - 26]], hit = new Set();
+  let cur = target;
+  for (let i = 0; i < n && cur; i++) {
+    hit.add(cur); pts.push([cur.x, cur.y - 14 * cur.size]); hurt(cur, dmg, { pierce: true });
+    let next = null, nd = 1.8 * T;
+    for (const f of S.foes) if (!hit.has(f) && !f.dead) { const dd = Math.hypot(f.x - cur.x, f.y - cur.y); if (dd < nd) { nd = dd; next = f; } }
+    cur = next;
+  }
+  S.fx.push({ x: 0, y: 0, vx: 0, vy: 0, life: 0.25, max: 0.25, beam: pts, purple, grav: 0 });
+  beep(purple ? 300 : 1500, 0.08, purple ? "sawtooth" : "sine", 0.025, 600);
+}
 function hurt(f, dmg, o = {}) {
   const real = o.raw ? dmg : Math.max(1, dmg - (o.pierce ? 0 : f.armor || 0));
   f.hp -= real; if (!o.raw) f.hit = 0.12;
   if (o.slow) { f.slow = Math.max(f.slow, o.slow); f.slowT = Math.max(f.slowT, o.slowTime); }
   if (o.burn) { f.burn = Math.max(f.burn, o.burn); f.burnT = 3; }
   if (f.hp <= 0 && !f.dead) {
-    f.dead = true; S.snow += f.reward; S.kills++;
+    f.dead = true; S.snow += f.reward; S.kills++; localStorage.setItem("snowballsiege-kills", lifeKills() + 1);
     const got = TOWER_KEYS.find(t => TOWERS[t].kills === S.kills);
     if (got) { flash("NEW: " + TOWERS[got].name.toUpperCase() + "!"); beep(660, 0.3, "triangle", 0.06, 400); } bonesFx(f.x, f.y - 10, f.type === "giant" ? 20 : 7);
     beep(f.type === "giant" ? 90 : 220, f.type === "giant" ? 0.5 : 0.09, "sawtooth", 0.05, -100);
@@ -426,7 +506,8 @@ function step(dt) {
   // forts
   for (const tw of S.towers) {
     const d = TOWERS[tw.type], lv = tw.lvl, range = (d.range + (lv - 1) * 0.35) * T;
-    tw.cd -= dt; tw.kick = Math.max(0, tw.kick - dt * 4);
+    tw.cd -= dt; tw.kick = Math.max(0, tw.kick - dt * 4); tw.beam = null;
+    if (d.income) continue;
     let target = null, bestD = -1;
     for (const f of S.foes) if (Math.hypot(f.x - tw.x, f.y - tw.y) <= range && f.d > bestD) { bestD = f.d; target = f; }
     if (target) {
@@ -434,47 +515,54 @@ function step(dt) {
       const lead = Math.hypot(target.x - tw.x, target.y - tw.y) / ((d.speed || 10) * T);
       const [px, py] = pointAt(target.d + target.speed * (1 - target.slow) * lead);
       tw.aim = Math.atan2(py - tw.y, px - tw.x);
-      if (tw.cd <= 0 && d.melee) {
+      if (d.laser) {
+        if (tw.laserOn !== target) { tw.laserOn = target; tw.heat = 0; }
+        tw.heat = Math.min(3, (tw.heat || 0) + dt);
+        hurt(target, d.dmg * (1 + (lv - 1) * 0.6) * (1 + tw.heat) * dt, { raw: true });
+        tw.beam = [target.x, target.y - 14 * target.size];
+        tw.aim = Math.atan2(tw.beam[1] - tw.y, tw.beam[0] - tw.x);
+      } else if (tw.cd <= 0 && d.melee) {
         tw.cd = d.rate / (1 + (lv - 1) * 0.25); tw.kick = 1;
         hurt(target, Math.round(d.dmg * (1 + (lv - 1) * 0.6)));
         target.d = Math.max(0, target.d - (target.type === "giant" ? 0.12 : d.knock + (lv - 1) * 0.15));
         puff(target.x, target.y - 12, "#ffffff", 8); shake = Math.max(shake, 2);
         beep(110, 0.1, "square", 0.05, -40);
-      } else if (tw.cd <= 0 && d.chain) {
+      } else if (tw.cd <= 0 && (d.chain || (d.wizard && Math.random() < 1 / 3))) {
         tw.cd = d.rate / (1 + (lv - 1) * 0.25); tw.kick = 1;
-        const dmg = Math.round(d.dmg * (1 + (lv - 1) * 0.6)), pts = [[tw.x, tw.y - 26]], hit = new Set();
-        let cur = target;
-        for (let i = 0; i < d.chain + (lv - 1) && cur; i++) {
-          hit.add(cur); pts.push([cur.x, cur.y - 14 * cur.size]); hurt(cur, dmg, { pierce: true });
-          let next = null, nd = 1.8 * T;
-          for (const f of S.foes) if (!hit.has(f) && !f.dead) { const dd = Math.hypot(f.x - cur.x, f.y - cur.y); if (dd < nd) { nd = dd; next = f; } }
-          cur = next;
-        }
-        S.fx.push({ x: 0, y: 0, vx: 0, vy: 0, life: 0.25, max: 0.25, beam: pts, grav: 0 });
-        beep(1500, 0.08, "sine", 0.025, 600);
+        zap(tw, target, d.chain ? d.chain + (lv - 1) : 3, Math.round(d.dmg * (1 + (lv - 1) * 0.6) * (d.wizard ? 0.7 : 1)), d.wizard);
       } else if (tw.cd <= 0 && d.pulse) {
         tw.cd = d.rate / (1 + (lv - 1) * 0.25); tw.kick = 1;
         const dmg = Math.round(d.dmg * (1 + (lv - 1) * 0.6));
-        for (const f of S.foes) if (Math.hypot(f.x - tw.x, f.y - tw.y) <= range) hurt(f, dmg, { slow: d.slow + (lv - 1) * 0.07, slowTime: d.slowTime });
-        S.fx.push({ x: tw.x, y: tw.y, vx: 0, vy: 0, life: 0.45, max: 0.45, ring: range, grav: 0 });
-        beep(1200, 0.12, "sine", 0.02, -900);
+        for (const f of S.foes) if (Math.hypot(f.x - tw.x, f.y - tw.y) <= range) hurt(f, dmg, { slow: Math.min(1, d.slow + (lv - 1) * 0.07), slowTime: d.slowTime });
+        S.fx.push({ x: tw.x, y: tw.y, vx: 0, vy: 0, life: 0.45, max: 0.45, ring: range, ringColor: d.ring, grav: 0 });
+        if (d.ring) beep(880, 0.5, "sine", 0.04, -10); else beep(1200, 0.12, "sine", 0.02, -900);
       } else if (tw.cd <= 0) {
         tw.cd = d.rate / (1 + (lv - 1) * 0.25); tw.kick = 1;
         const dmg = Math.round(d.dmg * (1 + (lv - 1) * 0.6));
-        shoot(tw.x, tw.y - 8, px, py, { dmg, speed: d.speed, r: tw.type === "cata" ? 10 + lv : tw.type === "cocoa" ? 3.5 : tw.type === "ballista" ? 4 : 5, color: d.color, slow: d.slow ? d.slow + (lv - 1) * 0.08 : 0,
-                                        slowTime: d.slowTime, splash: d.splash ? (d.splash + (lv - 1) * 0.2) * T : 0, arc: tw.type === "cata",
-                                        pierce: d.pierce, line: d.line, life: d.line ? range / (d.speed * T) * 1.15 : 0, burn: d.burn ? d.burn * (1 + (lv - 1) * 0.7) : 0, icicle: tw.type === "icicle", bolt: tw.type === "ballista" });
-        if (tw.type !== "cocoa" || Math.random() < 0.3) beep(tw.type === "cata" ? 160 : tw.type === "frost" ? 900 : tw.type === "icicle" ? 1400 : tw.type === "cocoa" ? 260 : tw.type === "ballista" ? 200 : 600, 0.04, "triangle", 0.02, -200);
+        const o = { dmg, speed: d.speed, r: tw.type === "cata" ? 10 + lv : d.r || 5, color: d.color, slow: d.slow ? d.slow + (lv - 1) * 0.08 : 0,
+                    slowTime: d.slowTime, splash: d.splash ? (d.splash + (lv - 1) * 0.2) * T : 0, arc: !!d.arc, look: d.look, skin: d.skin,
+                    pierce: d.pierce, line: d.line, life: d.line ? range / (d.speed * T) * 1.15 : d.homing ? 3 : 0, burn: d.burn ? d.burn * (1 + (lv - 1) * 0.7) : 0,
+                    homing: d.homing ? target : null };
+        if (d.wizard) {
+          if (Math.random() < 0.5) { o.burn = 10 * (1 + (lv - 1) * 0.7); o.color = "#ff7b2e"; }
+          else { o.slow = 0.55; o.slowTime = 2; o.color = "#8fd8ff"; }
+        }
+        shoot(tw.x, tw.y - 8, px, py, o);
+        if ((tw.type !== "cocoa" && tw.type !== "hive") || Math.random() < 0.3) beep(SND[tw.type] || 600, 0.04, "triangle", 0.02, -200);
       }
     }
   }
   // snowballs
   for (const s of S.shots) {
+    if (s.homing) {
+      if (s.homing.dead) { let nd = 1e9; s.homing = null; for (const f of S.foes) { const dd = Math.hypot(f.x - s.x, f.y - s.y); if (dd < nd) { nd = dd; s.homing = f; } } }
+      if (s.homing) { const a = Math.atan2(s.homing.y - 14 * s.homing.size - s.y, s.homing.x - s.x), sp = s.speed * T; s.vx += (Math.cos(a) * sp - s.vx) * Math.min(1, dt * 6); s.vy += (Math.sin(a) * sp - s.vy) * Math.min(1, dt * 6); }
+    }
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     if (s.splash || s.arc) {
       if (s.life <= 0) {
         for (const f of S.foes) if (Math.hypot(f.x - s.x, f.y - s.y) <= s.splash) hurt(f, s.dmg);
-        puff(s.x, s.y, "#ffffff", 18); shake = Math.max(shake, 3); s.done = true;
+        puff(s.x, s.y, s.look === "bomb" ? "#ffb347" : "#ffffff", 18); if (s.look === "bomb") puff(s.x, s.y, "#555", 8); shake = Math.max(shake, 3); s.done = true;
       }
       continue;
     }
@@ -497,9 +585,14 @@ function step(dt) {
   if (S.inWave && !S.queue.length && !S.foes.length) {
     S.inWave = false;
     const bonus = 15 + S.wave * 3; S.snow += bonus;
+    for (const tw of S.towers) if (TOWERS[tw.type].income) {
+      const g = TOWERS[tw.type].income * tw.lvl; S.snow += g;
+      S.fx.push({ x: tw.x, y: tw.y - 26, vx: 0, vy: -30, life: 1.2, max: 1.2, text: "+" + g, grav: 0 });
+    }
     if (S.wave > best) { best = S.wave; localStorage.setItem(bestKey(), best); }
     if (S.wave === LAST_WAVE && !S.endless) {
       S.won = true;
+      if (diff === "hard" || diff === "nightmare") localStorage.setItem("snowballsiege-won-hard", "1");
       showMsg("THE CASTLE<br>STANDS!", "You held off all " + LAST_WAVE + " waves of skeletons on " + DIFFS[diff].name + ". Keep going in endless mode to see how long you last?", [
         ["ENDLESS", () => { msg.style.display = "none"; S.endless = true; hud(); }, "go"], ["NEW GAME", () => { msg.style.display = "none"; reset(); }], ["CHANGE DIFFICULTY", titleScreen]]);
     } else flash("WAVE CLEARED +❄" + bonus);
@@ -567,7 +660,7 @@ function castle(g, x, y) {
   block(x - 62, y - 80, 36, 136); block(x + 30, y - 80, 36, 136);
   for (const tx of [x - 62, x + 30]) for (let i = 0; i < 3; i++) block(tx + i * 13, y - 92, 10, 12);
   g.fillStyle = "#3b4f6b"; g.beginPath(); g.moveTo(x - 14, y + 56); g.lineTo(x - 14, y + 20); g.arc(x + 4, y + 20, 18, Math.PI, 0); g.lineTo(x + 22, y + 56); g.fill();
-  g.fillStyle = "#ff6b6b"; g.fillRect(x - 46, y - 118, 3, 28); g.beginPath(); g.moveTo(x - 43, y - 118); g.lineTo(x - 26, y - 111); g.lineTo(x - 43, y - 104); g.fill();
+  g.fillStyle = "#5a4a3a"; g.fillRect(x - 46, y - 118, 3, 28); g.fillStyle = skin().flag; g.beginPath(); g.moveTo(x - 43, y - 118); g.lineTo(x - 26, y - 111); g.lineTo(x - 43, y - 104); g.fill();
 }
 function drawFort(tw) {
   const { x, y } = tw, d = TOWERS[tw.type], lv = tw.lvl;
@@ -578,6 +671,55 @@ function drawFort(tw) {
     ctx.save(); ctx.translate(x, y + 4); ctx.rotate(tw.aim - tw.kick * 0.5);
     ctx.fillStyle = "#9a6d40"; ctx.fillRect(0, -3, 26, 6);
     ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(26, 0, 6 + lv, 0, 6.28); ctx.fill(); ctx.restore();
+  } else if (tw.type === "archer") {
+    ctx.fillStyle = "#7a5634"; ctx.fillRect(x - 14, y - 6, 4, 24); ctx.fillRect(x + 10, y - 6, 4, 24);
+    ctx.strokeStyle = "#5c3f24"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 12, y + 16); ctx.lineTo(x + 12, y - 2); ctx.moveTo(x + 12, y + 16); ctx.lineTo(x - 12, y - 2); ctx.stroke();
+    ctx.fillStyle = "#9a6d40"; ctx.fillRect(x - 17, y - 10, 34, 7);
+    ctx.fillStyle = "#2f6b4f"; ctx.beginPath(); ctx.arc(x, y - 16, 7, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = "#ffe0bd"; ctx.beginPath(); ctx.arc(x, y - 15, 5, 0, Math.PI); ctx.fill();
+    ctx.fillStyle = "#2f6b4f"; ctx.beginPath(); ctx.moveTo(x - 7, y - 16); ctx.lineTo(x + 2, y - 30); ctx.lineTo(x + 7, y - 16); ctx.fill();
+    ctx.strokeStyle = "#6b4423"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x + Math.cos(tw.aim) * 6, y - 13 + Math.sin(tw.aim) * 6, 9, tw.aim - 1.2, tw.aim + 1.2); ctx.stroke();
+  } else if (tw.type === "mine") {
+    ctx.fillStyle = "#6e6a66"; ctx.beginPath(); ctx.moveTo(x - 24, y + 18); ctx.lineTo(x - 14, y - 12); ctx.lineTo(x + 2, y - 20); ctx.lineTo(x + 20, y - 6); ctx.lineTo(x + 24, y + 18); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(x - 14, y - 12); ctx.lineTo(x + 2, y - 20); ctx.lineTo(x + 14, y - 11); ctx.lineTo(x - 4, y - 8); ctx.fill();
+    ctx.fillStyle = "#2a2230"; ctx.beginPath(); ctx.moveTo(x - 9, y + 18); ctx.lineTo(x - 9, y + 4); ctx.arc(x, y + 4, 9, Math.PI, 0); ctx.lineTo(x + 9, y + 18); ctx.fill();
+    ctx.fillStyle = "#7a5634"; ctx.fillRect(x - 11, y - 6, 22, 3);
+    for (let i = 0; i < 2 + lv; i++) { const tw2 = (S.time * 2 + i * 1.7) % 3; ctx.fillStyle = tw2 < 0.4 ? "#fff6c2" : "#ffd166"; ctx.beginPath(); ctx.arc(x - 16 + i * 9, y + 10 - (i % 2) * 14, 2.4, 0, 6.28); ctx.fill(); }
+  } else if (tw.type === "cannon") {
+    ctx.fillStyle = "#6b4a2b"; ctx.fillRect(x - 14, y + 6, 28, 8);
+    ctx.save(); ctx.translate(x, y + 2); ctx.rotate(tw.aim);
+    ctx.fillStyle = "#2b2b2b"; ctx.fillRect(-8 - tw.kick * 4, -6, 28, 12); ctx.fillStyle = "#444"; ctx.fillRect(16 - tw.kick * 4, -7, 5, 14);
+    ctx.restore();
+    ctx.fillStyle = "#3a2a1c"; for (const wx of [x - 10, x + 10]) { ctx.beginPath(); ctx.arc(wx, y + 15, 6, 0, 6.28); ctx.fill(); ctx.fillStyle = "#8a6a44"; ctx.beginPath(); ctx.arc(wx, y + 15, 2, 0, 6.28); ctx.fill(); ctx.fillStyle = "#3a2a1c"; }
+    if (tw.kick > 0.6) { ctx.fillStyle = "rgba(200,200,200,.6)"; ctx.beginPath(); ctx.arc(x + Math.cos(tw.aim) * 28, y + 2 + Math.sin(tw.aim) * 28, 8 * tw.kick, 0, 6.28); ctx.fill(); }
+  } else if (tw.type === "laser") {
+    ctx.fillStyle = "#5d6b82"; ctx.fillRect(x - 14, y + 4, 28, 12); ctx.fillStyle = "#3b4f6b"; ctx.fillRect(x - 16, y + 14, 32, 5);
+    ctx.fillStyle = "#8a97ab"; ctx.beginPath(); ctx.arc(x, y - 2, 13, Math.PI, 0); ctx.fill();
+    ctx.save(); ctx.translate(x, y - 6); ctx.rotate(tw.aim); ctx.fillStyle = "#3b4f6b"; ctx.fillRect(0, -3, 18, 6); ctx.restore();
+    ctx.fillStyle = tw.beam ? "#ff3b3b" : "#7a2a2a"; ctx.beginPath(); ctx.arc(x, y - 6, 4 + (tw.beam ? (tw.heat || 0) : 0), 0, 6.28); ctx.fill();
+  } else if (tw.type === "bell") {
+    ctx.fillStyle = "#7a5634"; ctx.fillRect(x - 18, y - 22, 5, 40); ctx.fillRect(x + 13, y - 22, 5, 40); ctx.fillRect(x - 20, y - 26, 40, 6);
+    ctx.save(); ctx.translate(x, y - 20); ctx.rotate(Math.sin(S.time * 18) * tw.kick * 0.5);
+    ctx.fillStyle = "#ffd166"; ctx.strokeStyle = "#b8860b"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-5, 2); ctx.quadraticCurveTo(-6, 16, -12, 22); ctx.lineTo(12, 22); ctx.quadraticCurveTo(6, 16, 5, 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#b8860b"; ctx.beginPath(); ctx.arc(0, 23, 3, 0, 6.28); ctx.fill();
+    ctx.restore();
+  } else if (tw.type === "hive") {
+    ctx.fillStyle = "#7a5634"; ctx.fillRect(x - 3, y, 6, 18);
+    const stripes = ["#f2b134", "#e09b1d", "#f2b134", "#e09b1d"];
+    stripes.forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y - 4 - i * 7, 15 - i * 3, 5, 0, 0, 6.28); ctx.fill(); });
+    ctx.fillStyle = "#3a2a1c"; ctx.beginPath(); ctx.arc(x, y - 6, 3.5, 0, 6.28); ctx.fill();
+    for (let i = 0; i < lv + 1; i++) { const a = S.time * 5 + i * 2.1; ctx.fillStyle = "#ffd23f"; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 18, y - 14 + Math.sin(a * 1.3) * 8, 2.2, 0, 6.28); ctx.fill(); }
+  } else if (tw.type === "wizard") {
+    ctx.fillStyle = "#7d8ca3"; ctx.fillRect(x - 13, y - 2, 26, 20); ctx.fillStyle = "#5d6b82"; for (let i = 0; i < 3; i++) ctx.fillRect(x - 13 + i * 10, y - 6, 6, 5);
+    ctx.fillStyle = "#5b2a86"; ctx.beginPath(); ctx.moveTo(x - 9, y - 2); ctx.lineTo(x, y - 22); ctx.lineTo(x + 9, y - 2); ctx.fill();
+    ctx.fillStyle = "#ffe0bd"; ctx.beginPath(); ctx.arc(x, y - 22, 5, 0, 6.28); ctx.fill();
+    ctx.fillStyle = "#eee"; ctx.beginPath(); ctx.moveTo(x - 4, y - 20); ctx.lineTo(x, y - 12); ctx.lineTo(x + 4, y - 20); ctx.fill();
+    ctx.fillStyle = "#5b2a86"; ctx.beginPath(); ctx.moveTo(x - 8, y - 24); ctx.lineTo(x + 3, y - 40); ctx.lineTo(x + 8, y - 24); ctx.fill();
+    ctx.fillStyle = "#ffd166"; ctx.fillRect(x + 1, y - 33, 3, 3);
+    const sx = x + 12, glow = 3 + tw.kick * 4 + Math.sin(S.time * 4);
+    ctx.strokeStyle = "#7a5634"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx, y + 2); ctx.lineTo(sx, y - 26); ctx.stroke();
+    ctx.fillStyle = "#c77dff"; ctx.beginPath(); ctx.arc(sx, y - 28, glow, 0, 6.28); ctx.fill();
   } else if (tw.type === "ballista") {
     ctx.fillStyle = "#6b4a2b"; ctx.fillRect(x - 16, y + 8, 32, 8); ctx.fillRect(x - 3, y - 4, 6, 14);
     ctx.fillStyle = "#efe6cf"; for (const sx of [x - 16, x + 16]) { ctx.beginPath(); ctx.arc(sx, y + 12, 4, 0, 6.28); ctx.fill(); }
@@ -642,7 +784,7 @@ function drawFort(tw) {
     for (let i = 0; i < 5; i++) { const a = Math.PI + i * Math.PI / 4; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 18, y + 2 + Math.sin(a) * 11, 6, 0, 6.28); ctx.fill(); ctx.stroke(); }
     // thrower
     const kx = Math.cos(tw.aim) * tw.kick * 4, ky = Math.sin(tw.aim) * tw.kick * 4;
-    ctx.fillStyle = tw.type === "frost" ? "#2b6a9a" : "#c0392b";
+    ctx.fillStyle = tw.type === "frost" ? "#2b6a9a" : skin().hat;
     ctx.beginPath(); ctx.arc(x + kx, y - 6 + ky, 8, Math.PI, 0); ctx.fill();
     ctx.fillStyle = "#ffe0bd"; ctx.beginPath(); ctx.arc(x + kx, y - 4 + ky, 6, 0, Math.PI); ctx.fill();
     ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x + kx, y - 15 + ky, 3, 0, 6.28); ctx.fill();
@@ -710,18 +852,60 @@ function draw(dt) {
   // draw forts and skeletons sorted by y so they overlap nicely
   const things = [...S.towers.map(t => ({ y: t.y, t })), ...S.foes.map(f => ({ y: f.y, f }))].sort((a, b) => a.y - b.y);
   for (const o of things) o.t ? drawFort(o.t) : drawFoe(o.f);
+  for (const tw of S.towers) if (tw.beam) {
+    const h = tw.heat || 0, sx = tw.x + Math.cos(tw.aim) * 14, sy = tw.y - 10 + Math.sin(tw.aim) * 8;
+    ctx.strokeStyle = "rgba(255,60,60," + (0.25 + h * 0.1) + ")"; ctx.lineWidth = 6 + h * 2;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(tw.beam[0], tw.beam[1]); ctx.stroke();
+    ctx.strokeStyle = "#fff2f2"; ctx.lineWidth = 1.5 + h * 0.5; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(tw.beam[0], tw.beam[1]); ctx.stroke();
+    ctx.fillStyle = "#ff6b6b"; ctx.beginPath(); ctx.arc(tw.beam[0], tw.beam[1], 3 + h, 0, 6.28); ctx.fill();
+  }
   // snowballs
   for (const s of S.shots) {
     let { x, y } = s, lift = 0;
     if (s.arc) { const total = Math.hypot(s.ex - s.sx, s.ey - s.sy), done = Math.hypot(x - s.sx, y - s.sy); const k = Math.min(1, done / Math.max(1, total)); lift = Math.sin(k * Math.PI) * Math.min(90, total * 0.4); }
     ctx.fillStyle = "rgba(60,90,130,.25)"; ctx.beginPath(); ctx.ellipse(x, y + 4, s.r, s.r * 0.4, 0, 0, 6.28); ctx.fill();
-    if (s.bolt) {
+    if (s.look === "arrow") {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(s.vy, s.vx));
+      ctx.strokeStyle = "#6b4423"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(8, 0); ctx.stroke();
+      ctx.fillStyle = "#9aa3ad"; ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(6, -3); ctx.lineTo(6, 3); ctx.fill();
+      ctx.fillStyle = "#e85d75"; ctx.fillRect(-11, -3, 4, 2); ctx.fillRect(-11, 1, 4, 2);
+      ctx.restore(); continue;
+    }
+    if (s.look === "bee") {
+      const w = Math.sin(S.time * 60) * 2;
+      ctx.fillStyle = "rgba(255,255,255,.8)"; ctx.beginPath(); ctx.ellipse(x - 1, y - 4 - w, 3, 2, 0, 0, 6.28); ctx.ellipse(x + 2, y - 4 + w, 3, 2, 0, 0, 6.28); ctx.fill();
+      ctx.fillStyle = "#ffd23f"; ctx.beginPath(); ctx.ellipse(x, y, 4.5, 3, Math.atan2(s.vy, s.vx), 0, 6.28); ctx.fill();
+      ctx.fillStyle = "#222"; ctx.fillRect(x - 1, y - 3, 1.6, 6);
+      continue;
+    }
+    if (s.look === "bomb") {
+      ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(x, y, s.r, 0, 6.28); ctx.fill();
+      ctx.fillStyle = "#555"; ctx.beginPath(); ctx.arc(x - 2, y - 2, 2, 0, 6.28); ctx.fill();
+      ctx.fillStyle = Math.random() < 0.5 ? "#ffd166" : "#ff7b2e"; ctx.beginPath(); ctx.arc(x + 4, y - 6, 2, 0, 6.28); ctx.fill();
+      continue;
+    }
+    if (s.look === "magic") {
+      const gl = ctx.createRadialGradient(x, y, 1, x, y, s.r * 2.5);
+      gl.addColorStop(0, "#fff"); gl.addColorStop(0.35, s.color); gl.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, y, s.r * 2.5, 0, 6.28); ctx.fill();
+      continue;
+    }
+    if (s.skin) {
+      const k = skin(), yy = y - lift;
+      ctx.fillStyle = k.ball; ctx.strokeStyle = k.edge; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(x, yy, s.r, 0, 6.28); ctx.fill(); ctx.stroke();
+      if (k.stripe) { ctx.save(); ctx.beginPath(); ctx.arc(x, yy, s.r, 0, 6.28); ctx.clip(); ctx.strokeStyle = k.stripe; ctx.lineWidth = 2; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(x + i * 4 - 6, yy - 6); ctx.lineTo(x + i * 4 + 6, yy + 6); ctx.stroke(); } ctx.restore(); }
+      if (k.shine) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x - s.r * 0.35, yy - s.r * 0.35, 1.6, 0, 6.28); ctx.fill(); }
+      if (k.leaf) { ctx.fillStyle = "#7fa33a"; ctx.beginPath(); ctx.ellipse(x + 2, yy - s.r - 1, 3.5, 1.6, -0.5, 0, 6.28); ctx.fill(); ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.beginPath(); ctx.arc(x - 1.5, yy - 1.5, 1.2, 0, 6.28); ctx.fill(); }
+      continue;
+    }
+    if (s.look === "bolt") {
       ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(s.vy, s.vx));
       ctx.strokeStyle = "#efe6cf"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(10, 0); ctx.stroke();
       ctx.fillStyle = "#efe6cf"; ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(8, -5); ctx.lineTo(8, 5); ctx.fill();
       ctx.restore(); continue;
     }
-    if (s.icicle) {
+    if (s.look === "icicle") {
       ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(s.vy, s.vx));
       ctx.fillStyle = s.color; ctx.strokeStyle = "#5fa8d3"; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, -3.5); ctx.lineTo(-8, 3.5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
@@ -735,12 +919,12 @@ function draw(dt) {
     const a = Math.min(1, p.life / (p.max * 0.5));
     ctx.globalAlpha = a;
     if (p.beam) {
-      const hue = (S.time * 60) % 360;
+      const hue = p.purple ? 275 : (S.time * 60) % 360;
       for (const [w, c] of [[7, "hsla(" + hue + ",90%,65%,.35)"], [2.5, "hsla(" + ((hue + 60) % 360) + ",100%,88%,1)"]]) {
         ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath();
         p.beam.forEach(([bx, by], i) => i ? ctx.lineTo(bx + (Math.random() - 0.5) * 4, by + (Math.random() - 0.5) * 4) : ctx.moveTo(bx, by)); ctx.stroke();
       }
-    } else if (p.ring) { const k = 1 - p.life / p.max; ctx.strokeStyle = "rgba(143,216,255,.9)"; ctx.lineWidth = 4 * (1 - k) + 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.ring * (0.3 + k * 0.7), 0, 6.28); ctx.stroke(); }
+    } else if (p.ring) { const k = 1 - p.life / p.max; ctx.strokeStyle = "rgba(" + (p.ringColor || "143,216,255") + ",.9)"; ctx.lineWidth = 4 * (1 - k) + 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.ring * (0.3 + k * 0.7), 0, 6.28); ctx.stroke(); }
     else if (p.text) { ctx.fillStyle = "#c48a00"; ctx.font = "10px 'Press Start 2P', monospace"; ctx.textAlign = "center"; ctx.fillText(p.text, p.x, p.y); }
     else if (p.bone) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color; ctx.fillRect(-5, -1.2, 10, 2.4); ctx.beginPath(); ctx.arc(-5, 0, 2, 0, 6.28); ctx.arc(5, 0, 2, 0, 6.28); ctx.fill(); ctx.restore(); }
     else { ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill(); }
@@ -772,9 +956,9 @@ function frame(now) {
   draw(paused ? 0 : dt);
   requestAnimationFrame(frame);
 }
-reset(); fit();
+reset(); fit(); titleScreen();
 if (document.fonts) document.fonts.ready.then(() => { bg = null; });
-window.__siege = { get S() { return S; }, step, startWave, draw };
+window.__siege = { get S() { return S; }, step, startWave, draw, TOWERS };
 requestAnimationFrame(frame);
 })();
 </script>
