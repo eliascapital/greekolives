@@ -38,5 +38,14 @@ window.GAMES = [
     thumb: "img/spookycasino.webp",
     blurb: "Walk a haunted casino floor full of ghosts and try your luck at slots, cards, craps, Double or Nothing and more.",
     controls: "Walk: WASD/arrow keys or tap the floor · Play: E or tap a game"
+  },
+  {
+    id: "snowballsiege",
+    title: "Snowball Siege",
+    by: "eliascapital",
+    url: "snowballsiege/",
+    thumb: "img/snowballsiege.webp",
+    blurb: "Skeletons are marching on your snow castle. Build snow forts, frost forts and catapults and throw snowballs to survive 20 waves.",
+    controls: "Build: 1/2/3 then click · Throw: click · Upgrade/sell: click a fort · Next wave: Space · Fast: F · Pause: P"
   }
 ];
