@@ -2,7 +2,7 @@
 // Pulse-wave lead and arpeggios, triangle bass and noise drums, like an old game console.
 // The ♪ button (or the M key) turns it on and off; the choice is saved in this browser.
 (function () {
-  const KEY = "greekolives-music";
+  const KEY = "greekolives-music-v2"; // new name, so a mute saved by the old button bug is forgotten
   const BPM = 144, STEP = 60 / BPM / 4; // one 16th note
   const hz = m => 440 * 2 ** ((m - 69) / 12);
 
@@ -132,7 +132,7 @@
   }
   // Browsers only allow sound after a tap or key press, so start on the first one.
   function first(e) {
-    if (e.target === btn || (e.key && e.key.toLowerCase() === "m")) return;
+    if ((btn && btn.contains(e.target)) || (e.key && e.key.toLowerCase() === "m")) return;
     removeEventListener("pointerdown", first, true); removeEventListener("keydown", first, true);
     if (on && !document.hidden) play();
   }
