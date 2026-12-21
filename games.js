@@ -47,5 +47,14 @@ window.GAMES = [
     thumb: "img/snowballsiege.webp",
     blurb: "Skeletons are marching on your snow castle. Build forts, unlock new ones as you survive, and throw snowballs to last 20 waves, from Easy to Nightmare.",
     controls: "Pick difficulty on the title screen · Build: 1-9 then click (new forts unlock at waves 5/10/15 and 60/175/350 kills) · Throw: click · Upgrade/sell: click a fort · Next wave: Space · Fast: F · Pause: P"
+  },
+  {
+    id: "littleplanet",
+    title: "Little Planet",
+    by: "eliascapital",
+    url: "littleplanet/",
+    thumb: "img/littleplanet.webp",
+    blurb: "Mix fire, water, earth and air to discover 79 things, from steam to dragons to rockets. Every discovery shows up on your tiny planet, and you can run around on it.",
+    controls: "Mix: tap two elements · Run: A/D or ←/→ · Jump: W/Space · Catch falling stars for hints · Music: M"
   }
 ];
