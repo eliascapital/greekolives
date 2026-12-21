@@ -71,6 +71,19 @@ h1 span{font:800 13px "Nunito Sans";color:var(--dim);letter-spacing:0}
 #modal .big{font-size:64px;line-height:1.2}
 #modal .row{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
 #modal .gold{background:var(--gold);color:#2a1d05;border-color:var(--gold)}
+#modal .card.wide{max-width:560px;max-height:calc(100vh - 32px);overflow-y:auto}
+#skinGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:10px}
+.skin{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;background:rgba(0,0,0,.25);border-radius:12px;min-height:150px;font-size:12px;line-height:1.25}
+.skin canvas{width:60px;height:70px}
+.skin b{font-size:13px}
+.skin small{color:var(--dim);font-size:11px}
+.skin small.pw{color:var(--acc);font-size:11px;padding:0 2px}
+.skin.on{outline:2px solid var(--acc);background:rgba(143,240,255,.1)}
+.skin.locked canvas{filter:brightness(0) opacity(.45)}
+#codeRow{display:flex;gap:6px;margin-top:14px}
+#codeIn{flex:1;font:14px "Nunito Sans";color:var(--ink);background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:10px;padding:8px 10px;outline:none;text-transform:uppercase;letter-spacing:2px}
+#codeIn:focus{border-color:var(--acc)}
+#codeMsg{min-height:20px;font-size:13px;margin-top:6px;color:var(--dim)}
 @media (max-width:820px){
   #app{grid-template-columns:1fr;grid-template-rows:44% 56%}
   #panel{border-left:0;border-top:3px solid #05050f}
@@ -92,10 +105,11 @@ h1 span{font:800 13px "Nunito Sans";color:var(--dim);letter-spacing:0}
     <div id="hud">
       <div class="chip" id="dust">✨ 0 <small>stardust</small></div>
       <div class="sp"></div>
+      <button id="skinsBtn" title="Skins and codes (K)">👕 Skins</button>
       <button id="music" title="Music (M)" aria-label="Music">♪ On</button>
       <button id="sound" title="Sound effects" aria-label="Sound effects">🔊</button>
     </div>
-    <div id="help">A/D or ←/→ to run · W or Space to jump · catch the falling stars</div>
+    <div id="help">A/D or ←/→ to run · W or Space to jump · catch the falling stars · K for skins</div>
     <div id="pad"><div><button id="bl" aria-label="Run left">◀</button><button id="br" aria-label="Run right">▶</button></div><div><button id="bj" aria-label="Jump">⤒</button></div></div>
   </section>
   <section id="panel">
@@ -207,6 +221,85 @@ const E=[
 ['alien','👽','Alien',[['space','life']],'A friendly alien visits.'],
 ['ufo','🛸','UFO',[['alien','rocket']],'A UFO hovers over the planet.'],
 ['galaxy','🌀','Galaxy',[['star','star']],'A swirling galaxy fills the sky.'],
+['night','🌃','Night',[['moon','sky']],'Night falls and the stars shine brighter.'],
+['time','⏳','Time',[['sand','glass']],'Tick tock.'],
+['clock','⏰','Clock',[['time','machine']],'Ring ring!'],
+['island','🏝️','Island',[['land','sea']],'Little islands in the sea.'],
+['beach','🏖️','Beach',[['sand','sea']],'Sun and sand.'],
+['palm','🌴','Palm Tree',[['island','tree']],'Palm trees sway.'],
+['coral','🪸','Coral',[['stone','sea']],'Colorful reefs.'],
+['crab','🦀','Crab',[['fish','stone']],'Pinch pinch.'],
+['octopus','🐙','Octopus',[['fish','life']],'Eight arms!'],
+['shark','🦈','Shark',[['fish','animal']],'Dun dun... dun dun...'],
+['turtle','🐢','Turtle',[['egg','sea']],'Slow and steady.'],
+['frog','🐸','Frog',[['egg','water']],'Ribbit.'],
+['snake','🐍','Snake',[['animal','sand']],'Hiss.'],
+['worm','🪱','Worm',[['life','mud']],'Wiggle.'],
+['spider','🕷️','Spider',[['life','dust']],'Eight legs, no thanks.'],
+['web','🕸️','Web',[['spider','tree']],'Sticky.'],
+['chicken','🐔','Chicken',[['bird','egg']],'Which came first?'],
+['owl','🦉','Owl',[['bird','night']],'Hoo hoo.'],
+['bat','🦇','Bat',[['bird','moon']],'Flaps around at night.'],
+['parrot','🦜','Parrot',[['bird','tree']],'Squawk!'],
+['penguin','🐧','Penguin',[['bird','ice']],'Waddle waddle.'],
+['bear','🐻','Bear',[['animal','forest']],'A big bear wanders around.'],
+['panda','🐼','Panda',[['bear','snow']],'So fluffy.'],
+['wolf','🐺','Wolf',[['animal','moon']],'Awoooo!'],
+['dog','🐶','Dog',[['wolf','human']],'Good boy!'],
+['cat','🐱','Cat',[['animal','house']],'Meow.'],
+['cow','🐄','Cow',[['animal','grass']],'Moo.'],
+['horse','🐴','Horse',[['animal','farm']],'Neigh!'],
+['unicorn','🦄','Unicorn',[['horse','rainbow']],'Magic and sparkly!'],
+['milk','🥛','Milk',[['cow','human']],'Fresh milk.'],
+['cheese','🧀','Cheese',[['milk','mushroom']],'Stinky but tasty.'],
+['pizza','🍕','Pizza',[['bread','cheese']],'Pizza party!'],
+['apple','🍎','Apple',[['tree','flower']],'Crunchy.'],
+['pie','🥧','Pie',[['apple','bread']],'Warm apple pie.'],
+['cake','🎂','Cake',[['bread','honey']],'Yum.'],
+['sunflower','🌻','Sunflower',[['flower','sun']],'Tall and sunny.'],
+['rose','🌹','Rose',[['flower','love']],'Smells nice.'],
+['leaf','🍃','Leaf',[['tree','wind']],'Blowing in the breeze.'],
+['pumpkin','🎃','Pumpkin',[['plant','night']],'Spooky pumpkins appear.'],
+['ghost','👻','Ghost',[['human','night']],'Boo!'],
+['skull','💀','Skull',[['human','time']],'A runaway skull...'],
+['zombie','🧟','Zombie',[['skull','life']],'Braaains.'],
+['vampire','🧛','Vampire',[['bat','human']],'Bleh bleh!'],
+['wizard','🧙','Wizard',[['human','energy']],'A wise old wizard.'],
+['magic','🪄','Magic',[['wizard','wood']],'Abracadabra!'],
+['boat','⛵','Boat',[['wood','sea']],'Boats sail the seas.'],
+['ship','🚢','Ship',[['boat','machine']],'A big ship.'],
+['bike','🚲','Bike',[['wheel','wheel']],'Ring ring.'],
+['train','🚂','Train',[['car','car']],'Choo choo!'],
+['road','🛣️','Road',[['car','stone']],'Roads for the cars.'],
+['bridge','🌉','Bridge',[['road','water']],'Over the water.'],
+['skyscraper','🏢','Skyscraper',[['city','glass']],'Super tall buildings.'],
+['castle','🏰','Castle',[['brick','mountain']],'A castle on the hill.'],
+['king','🤴','King',[['human','castle']],'All hail the king.'],
+['sword','🗡️','Sword',[['metal','tool']],'Swish.'],
+['hut','🛖','Hut',[['house','mud']],'Cozy little hut.'],
+['tent','⛺','Tent',[['family','forest']],'Camping trip!'],
+['statue','🗿','Statue',[['tool','stone']],'Big stone faces.'],
+['fountain','⛲','Fountain',[['stone','water']],'Splish splash.'],
+['paper','📄','Paper',[['wood','water']],'Write something.'],
+['book','📖','Book',[['paper','paper']],'Once upon a time...'],
+['school','🏫','School',[['book','house']],'Time to learn.'],
+['money','💰','Money',[['metal','city']],'Cha-ching.'],
+['phone','📱','Phone',[['computer','glass']],'Who\'s calling?'],
+['internet','🌐','Internet',[['computer','computer']],'Everything is online.'],
+['game','🎮','Video Game',[['computer','human']],'Just one more level...'],
+['tv','📺','TV',[['bulb','machine']],'What\'s on?'],
+['guitar','🎸','Guitar',[['music','wood']],'Strum strum.'],
+['party','🎉','Party',[['music','human']],'Let\'s dance!'],
+['fireworks','🎆','Fireworks',[['rocket','fire']],'Boom! Pretty colors.'],
+['diamond','💎','Diamond',[['stone','volcano']],'Shiny!'],
+['ring','💍','Ring',[['diamond','metal']],'So sparkly.'],
+['wedding','💒','Wedding',[['ring','love']],'They said yes!'],
+['baby','👶','Baby',[['love','family']],'Goo goo.'],
+['tornado','🌪️','Tornado',[['storm','wind']],'A tornado spins across the planet.'],
+['comet','☄️','Comet',[['ice','space']],'A comet zooms by.'],
+['planet','🪐','Planet',[['space','earth']],'A ringed planet floats nearby.'],
+['blackhole','🕳️','Black Hole',[['space','star']],'Don\'t get too close.'],
+['telescope','🔭','Telescope',[['glass','star']],'Look at the stars.'],
 ];
 const EL={};E.forEach(([id,em,name,rec,line],i)=>EL[id]={id,em,name,rec,line,i});
 const RECIPE={};
@@ -216,9 +309,10 @@ const TOTAL=E.length;
 
 /* ============ STATE ============ */
 const KEY='littleplanet-v1';
-function fresh(){return{v:1,found:BASE.slice(),order:BASE.slice(),dust:0,hints:0,ang:0,last:Date.now(),seen:[],stars:0}}
+function fresh(){return{v:1,found:BASE.slice(),order:BASE.slice(),dust:0,hints:0,ang:0,last:Date.now(),seen:[],stars:0,skin:'classic',owned:['classic'],codes:[]}}
 let S=fresh();
 try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.v==1){S=Object.assign(fresh(),j);S.found=S.found.filter(id=>EL[id])}}catch(e){}
+S.owned=S.owned.filter(id=>['classic','mars','ocean','jungle','lava','robot','alien','gold','rainbow','galaxy','olive','skull'].includes(id));if(!S.owned.includes(S.skin))S.skin='classic';S.codes=S.codes.filter(c=>c===c.toLowerCase());
 let has=new Set(S.found);
 function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const fmt=n=>Math.floor(n).toLocaleString('en-US');
@@ -271,7 +365,7 @@ $('music').onclick=()=>Music.toggle();
 
 /* ============ TOASTS / MODAL ============ */
 function toast(html,ms){const t=document.createElement('div');t.className='toast';t.innerHTML=html;$('toasts').appendChild(t);setTimeout(()=>t.remove(),ms||3000);while($('toasts').children.length>3)$('toasts').firstChild.remove()}
-function modal(html,buttons){$('modalCard').innerHTML=html+'<div class="row"></div>';const row=$('modalCard').querySelector('.row');buttons.forEach(([label,cls,fn])=>{const b=document.createElement('button');b.textContent=label;if(cls)b.className=cls;b.onclick=()=>{$('modal').style.display='none';fn&&fn()};row.appendChild(b)});$('modal').style.display='flex';row.lastChild.focus()}
+function modal(html,buttons){$('modalCard').className='card';$('modalCard').innerHTML=html+'<div class="row"></div>';const row=$('modalCard').querySelector('.row');buttons.forEach(([label,cls,fn])=>{const b=document.createElement('button');b.textContent=label;if(cls)b.className=cls;b.onclick=()=>{$('modal').style.display='none';fn&&fn()};row.appendChild(b)});$('modal').style.display='flex';row.lastChild.focus()}
 
 /* ============ MIXING PANEL ============ */
 let pick=[null,null],glowId=null,resultTimer=0;
@@ -327,7 +421,7 @@ function discover(id){
   if(glowId&&hintTarget===id){glowId=null;hintTarget=null}
   const e=EL[id];SFX.found();
   $('msg').innerHTML=`New: <b>${e.em} ${e.name}</b>! ${e.line}`;
-  Planet.onDiscover(id);
+  Planet.onDiscover(id);checkNewSkins();
   save();drawGrid();updateTools();
   if(S.found.length===TOTAL)setTimeout(()=>modal(`<div class="big">🌍</div><h3>YOU MADE A WHOLE WORLD!</h3><p>You discovered all ${TOTAL} things. Your little planet is full of life.</p>`,[['Yay!','gold',null]]),1200);
 }
@@ -336,7 +430,7 @@ $('search').addEventListener('input',drawGrid);
 /* ---- hints (paid with stardust) ---- */
 let hintTarget=null;
 function makeable(){const out=[];for(const k in RECIPE){const [a,b]=k.split('+'),r=RECIPE[k];if(!has.has(r)&&has.has(a)&&has.has(b))out.push({a,b,r})}return out}
-const hintCost=()=>10+S.found.length*2;
+const hintCost=()=>Math.round((10+S.found.length*2)*(SK().hint||1));
 const revealCost=()=>hintCost()*3;
 function updateTools(){
   $('hint').textContent=`💡 Hint · ✨${fmt(hintCost())}`;
@@ -378,7 +472,7 @@ let cam=P.ang,shown=0,critters=[],stars=[],fx=[];
 const bgStars=Array.from({length:220},(_,i)=>({a:hash('st'+i)*TAU,r:hash('sr'+i),s:hash('ss'+i)}));
 
 const Planet={
-  R(){return 80+has.size*3.2},
+  R(){return 80+has.size*2.2},
   onDiscover(id){spawnFor(id,true);fx.push({t:0,kind:'ring'})},
 };
 // living things that move around the planet
@@ -389,6 +483,15 @@ const MOVERS={
   animal:{n:3,type:'walk',sp:.5},camel:{n:1,type:'walk',sp:.15,size:1.2,desert:true},dinosaur:{n:1,type:'walk',sp:.2,size:1.7},
   human:{n:3,type:'walk',sp:.25},family:{n:1,type:'walk',sp:.2,size:1.1},robot:{n:1,type:'walk',sp:.2},car:{n:2,type:'walk',sp:.9,size:1.1},
   alien:{n:1,type:'walk',sp:.2},
+  frog:{n:2,type:'walk',sp:.3,size:.7},snake:{n:1,type:'walk',sp:.15,desert:true},cat:{n:2,type:'walk',sp:.3,size:.8},dog:{n:2,type:'walk',sp:.5,size:.85},
+  cow:{n:2,type:'walk',sp:.1},horse:{n:2,type:'walk',sp:.6,size:1.1},unicorn:{n:1,type:'walk',sp:.5,size:1.2},bear:{n:1,type:'walk',sp:.15,size:1.2},
+  panda:{n:1,type:'walk',sp:.1,size:1.1},penguin:{n:2,type:'walk',sp:.15,size:.8},chicken:{n:2,type:'walk',sp:.25,size:.7},wolf:{n:1,type:'walk',sp:.4},
+  zombie:{n:1,type:'walk',sp:.08},vampire:{n:1,type:'walk',sp:.15},wizard:{n:1,type:'walk',sp:.12},king:{n:1,type:'walk',sp:.1},skull:{n:1,type:'walk',sp:.9,size:.8},
+  baby:{n:1,type:'walk',sp:.05,size:.7},bike:{n:1,type:'walk',sp:.7},train:{n:1,type:'walk',sp:1.1,size:1.3},turtle:{n:1,type:'walk',sp:.04,size:.8},crab:{n:2,type:'walk',sp:.2,size:.7},
+  worm:{n:2,type:'walk',sp:.03,size:.5},spider:{n:1,type:'walk',sp:.2,size:.6},
+  shark:{n:1,type:'swim',sp:.4,size:1.3},octopus:{n:1,type:'swim',sp:.15},boat:{n:2,type:'float',sp:.15,size:1.1},ship:{n:1,type:'float',sp:.08,size:1.6},
+  ghost:{n:2,type:'fly',sp:.2,alt:[20,50]},owl:{n:1,type:'fly',sp:.35,alt:[50,80]},bat:{n:3,type:'fly',sp:.6,alt:[40,90],size:.8},parrot:{n:2,type:'fly',sp:.45,alt:[40,70],size:.9},
+  leaf:{n:3,type:'fly',sp:.5,alt:[10,60],size:.6},tornado:{n:1,type:'walk',sp:.35,size:1.8},comet:{n:1,type:'fly',sp:1.2,alt:[260,300],size:1.4},fireworks:{n:2,type:'fly',sp:.02,alt:[190,230],size:1.3},
   cloud:{n:4,type:'fly',sp:.08,alt:[85,120],size:1.6},storm:{n:1,type:'fly',sp:.06,alt:[95,105],size:1.8},
 };
 // things that stay in one place
@@ -397,13 +500,15 @@ const STATIC={
   cactus:{n:3,desert:true},house:{n:3,size:1.1},village:{n:2,size:1.4},city:{n:2,size:2},
   farm:{n:2,em:'🌾',size:1},wheat:{n:3},snowman:{n:1},rocket:{n:1,size:1.6},volcano:{n:1,size:2.2},mountain:{n:3,size:2},
   bulb:{n:0},honey:{n:0},
+  palm:{n:3,size:1.2},sunflower:{n:3,size:.9},rose:{n:3,size:.7},pumpkin:{n:3,size:.8},apple:{n:2},skyscraper:{n:2,size:1.8},castle:{n:1,size:2},
+  hut:{n:2,size:1.1},tent:{n:2},statue:{n:1,size:1.5},fountain:{n:1,size:1.1},school:{n:1,size:1.4},coral:{n:0},web:{n:1,size:.8},
 };
 let statics=[];
 function spawnFor(id,anim){
   const m=MOVERS[id];
   if(m)for(let i=0;i<m.n;i++){
     const seed=id+i;
-    let a=m.type==='swim'?seaAngle(seed):m.desert?DESERT[0]+(hash(seed)-.5)*DESERT[1]:landAngle(seed);
+    let a=m.type==='swim'||m.type==='float'?seaAngle(seed):m.desert?DESERT[0]+(hash(seed)-.5)*DESERT[1]:landAngle(seed);
     critters.push({id,em:EL[id].em,type:m.type,a,base:a,sp:m.sp*(hash(seed+'v')*.6+.7)*(hash(seed+'d')<.5?-1:1),alt:m.alt?m.alt[0]+hash(seed+'h')*(m.alt[1]-m.alt[0]):0,size:m.size||1,t:hash(seed+'t')*10,born:anim?0:9,desert:m.desert});
   }
   const s=STATIC[id];
@@ -419,8 +524,8 @@ shown=Planet.R();
 
 /* ---- falling stars: run to catch them for stardust ---- */
 let nextStar=1.5;
-function starValue(){return 3+Math.floor(S.found.length*0.6)}
-function idleRate(){return S.found.length*0.05} // stardust per second from your living planet
+function starValue(){return(3+Math.floor(S.found.length*0.6))*(SK().starMult||1)}
+function idleRate(){return S.found.length*0.05*(SK().idle||1)} // stardust per second from your living planet
 
 /* ---- input ---- */
 const keys={};
@@ -429,21 +534,24 @@ addEventListener('keydown',e=>{
   if($('modal').style.display==='flex'){if(e.key==='Escape')$('modal').style.display='none';return}
   const k=e.key.toLowerCase();keys[k]=true;
   if(['arrowleft','arrowright','arrowup',' '].includes(k))e.preventDefault();
-  if((k==='w'||k==='arrowup'||k===' ')&&!e.repeat)jump();
+  if(k==='w'||k==='arrowup'||k===' '){jumpHeld=true;if(!e.repeat)jump()}
   if(k==='m'&&!e.repeat)Music.toggle();
+  if(k==='k'&&!e.repeat)openSkins();
 });
-addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false;if(k==='w'||k==='arrowup'||k===' ')jumpHeld=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const held={l:false,r:false};
 function hold(id,k){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();held[k]=true;b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>held[k]=false))}
 hold('bl','l');hold('br','r');
-$('bj').addEventListener('pointerdown',e=>{e.preventDefault();jump()});
+$('bj').addEventListener('pointerdown',e=>{e.preventDefault();jumpHeld=true;jump()});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>$('bj').addEventListener(ev,()=>jumpHeld=false));
 // tap/click the planet: run toward that side; tap above it: jump
 let ptr=null;
 cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();ptr={x:e.clientX-r.left,y:e.clientY-r.top,id:e.pointerId};cv.setPointerCapture(e.pointerId);if(ptr.y<H*.3)jump()});
 cv.addEventListener('pointermove',e=>{if(ptr&&e.pointerId===ptr.id){const r=cv.getBoundingClientRect();ptr.x=e.clientX-r.left;ptr.y=e.clientY-r.top}});
 ['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,()=>ptr=null));
-function jump(){if(P.h<=0.5){P.vh=300;SFX.jump()}}
+let jumpHeld=false;
+function jump(){const k=SK();if(P.h<=0.5){P.vh=300*(k.jump||1);P.jumps=1;SFX.jump()}else if(k.dbl&&(P.jumps||1)<2){P.vh=300;P.jumps=2;SFX.jump()}}
 
 /* ---- update ---- */
 function update(dt){
@@ -453,29 +561,36 @@ function update(dt){
   if(keys.d||keys.arrowright||held.r)dir+=1;
   if(ptr&&ptr.y>=H*.3)dir+=ptr.x<W/2-20?-1:ptr.x>W/2+20?1:0;
   dir=Math.max(-1,Math.min(1,dir));
-  const speed=150;
+  const k=SK();
+  if(k.auto&&!dir){ // auto-walk: head for the nearest star, or keep strolling
+    let best=null,bd=1e9;for(const s of stars){const d=((s.a-P.ang)%TAU+TAU+Math.PI)%TAU-Math.PI;if(Math.abs(d)<Math.abs(bd)){bd=d;best=s}}
+    dir=best?(Math.abs(bd)*shown<6?0:Math.sign(bd)):P.face;
+  }
+  const speed=150*(k.speed||1);
   P.vx+=(dir*speed-P.vx)*Math.min(1,dt*10);
   P.ang+=P.vx/shown*dt;
   if(dir)P.face=dir;
   P.walk+=Math.abs(P.vx)*dt*.08;
-  P.vh-=800*dt;P.h+=P.vh*dt;if(P.h<0){P.h=0;P.vh=0}
+  if(k.fly&&jumpHeld&&P.h>0&&P.h<260)P.vh=Math.max(P.vh,140);
+  P.vh-=800*dt;P.h+=P.vh*dt;if(P.h<0){P.h=0;P.vh=0;P.jumps=0}
   cam+=(P.ang-cam)*Math.min(1,dt*6);
   // critters
   for(const c of critters){
     c.t+=dt;c.born+=dt;
-    if(c.type==='swim'){c.a+=c.sp*dt*.3;if(!inSea(c.a)){c.sp*=-1;c.a+=c.sp*dt*.6}}
+    if(c.type==='swim'||c.type==='float'){c.a+=c.sp*dt*.3;if(!inSea(c.a)){c.sp*=-1;c.a+=c.sp*dt*.6}}
     else if(c.type==='walk'){c.a+=c.sp*dt*40/shown;if(c.desert){if(Math.abs(c.a-DESERT[0])>DESERT[1]*.8)c.sp*=-1}else if(inSea(c.a)){c.sp*=-1;c.a+=c.sp*dt*80/shown}}
     else c.a+=c.sp*dt*40/shown;
   }
   for(const s of statics)s.born+=dt;
   // stars
   nextStar-=dt;
-  if(nextStar<=0&&stars.length<6){nextStar=3+Math.random()*4;stars.push({a:P.ang+(Math.random()*2-1)*2.4,alt:420,life:30,fall:true,tw:Math.random()*6})}
+  if(nextStar<=0&&stars.length<6){nextStar=(3+Math.random()*4)/(SK().starRate||1);stars.push({a:P.ang+(Math.random()*2-1)*2.4,alt:420,life:30,fall:true,tw:Math.random()*6})}
   for(let i=stars.length-1;i>=0;i--){
     const s=stars[i];s.tw+=dt;
     if(s.fall){s.alt-=260*dt;if(s.alt<=14){s.alt=14;s.fall=false}}else s.life-=dt;
     let d=Math.abs(((s.a-P.ang)%TAU+TAU+Math.PI)%TAU-Math.PI)*shown;
-    if(d<26&&Math.abs(s.alt-(P.h+18))<34){const v=starValue();S.dust+=v;S.stars++;SFX.star();fx.push({t:0,kind:'pop',a:s.a,alt:s.alt,text:'+'+v});stars.splice(i,1);continue}
+    const mg=SK().magnet||1;
+    if(d<26*mg&&Math.abs(s.alt-(P.h+18))<34*mg){const v=starValue();S.dust+=v;S.stars++;SFX.star();fx.push({t:0,kind:'pop',a:s.a,alt:s.alt,text:'+'+v});stars.splice(i,1);continue}
     if(s.life<=0)stars.splice(i,1);
   }
   S.dust+=idleRate()*dt;
@@ -495,7 +610,7 @@ function draw(t){
   const sky=cx.createLinearGradient(0,0,0,H);
   if(has.has('galaxy')){sky.addColorStop(0,'#1a0f3a');sky.addColorStop(1,'#07071a')}else{sky.addColorStop(0,'#0b0b26');sky.addColorStop(1,'#05050f')}
   cx.fillStyle=sky;cx.fillRect(0,0,W,H);
-  const bright=has.has('star')?1:has.has('space')?.8:.55;
+  const bright=has.has('star')||has.has('night')?1:has.has('space')?.8:.55;
   for(const s of bgStars){const rr=Math.max(W,H)*.75*(.3+s.r*.7),a=s.a-cam*.15;const x=W/2+Math.cos(a)*rr,y=H/2+Math.sin(a)*rr;cx.globalAlpha=bright*(.35+.65*Math.abs(Math.sin(t*.001*(.5+s.s)+s.a*9)));cx.fillStyle='#fff';cx.fillRect(x,y,s.s>.85?2:1,s.s>.85?2:1)}
   cx.globalAlpha=1;
   if(has.has('galaxy')){cx.save();cx.translate(W*.82,H*.2);cx.rotate(t*.00005);for(let i=0;i<2;i++){cx.rotate(Math.PI);const g=cx.createRadialGradient(0,0,0,0,0,90);g.addColorStop(0,'rgba(255,200,255,.35)');g.addColorStop(1,'rgba(120,80,220,0)');cx.fillStyle=g;cx.beginPath();cx.ellipse(30,0,90,26,.4,0,TAU);cx.fill()}cx.restore()}
@@ -535,6 +650,7 @@ function draw(t){
   // critters
   for(const c of critters){
     const g=Math.min(1,c.born/1.2),sz=26*c.size*(c.born<9?(.2+.8*easeBack(g)):1);
+    if(c.type==='float'){emoji(c.em,c.a,R-4+Math.sin(c.t*2)*1.5,sz,c.sp>0);continue}
     if(c.type==='swim'){const jumpy=Math.max(0,Math.sin(c.t*1.3+c.base*5));emoji(c.em,c.a,R-10+jumpy*jumpy*26,sz,c.sp>0);continue}
     if(c.type==='fly'){
       const alt=c.alt+Math.sin(c.t*1.5)*6;
@@ -556,6 +672,9 @@ function draw(t){
     if(f.kind==='pop'){const[x,y]=pt(f.a,R+f.alt+f.t*40);cx.save();cx.translate(x,y);cx.rotate(f.a);cx.globalAlpha=1-f.t/1.2;cx.font='bold 14px "Nunito Sans"';cx.textAlign='center';cx.fillStyle='#ffe27a';cx.fillText(f.text+' ✨',0,0);cx.restore();cx.globalAlpha=1}
     if(f.kind==='ring'){cx.strokeStyle=`rgba(255,226,122,${1-f.t/1.2})`;cx.lineWidth=4;cx.beginPath();cx.arc(0,0,R+f.t*120,0,TAU);cx.stroke()}
   }
+  if(has.has('coral'))for(const [c,w] of SEAS)for(let i=0;i<3;i++)emoji('🪸',c+(i-1)*w*.5,R-14,14);
+  if(has.has('planet')){const a=-.6-t*.00002;emoji('🪐',a,R+330,44)}
+  if(has.has('blackhole')){const a=2.4+t*.00001;const[x,y]=pt(a,R+360);const g=cx.createRadialGradient(x,y,0,x,y,40);g.addColorStop(0,'#000');g.addColorStop(.45,'#000');g.addColorStop(.55,'rgba(255,150,60,.8)');g.addColorStop(1,'rgba(255,150,60,0)');cx.fillStyle=g;cx.beginPath();cx.arc(x,y,40,0,TAU);cx.fill()}
   if(has.has('satellite')){const a=-t*.00025;emoji('🛰️',a,R+170,20)}
   cx.restore();
 }
@@ -568,28 +687,130 @@ function flash(a,top,R){cx.save();cx.rotate(a);cx.strokeStyle='#fff6a0';cx.lineW
 function drawAstronaut(a,r,t){
   const[x,y]=pt(a,r);cx.save();cx.translate(x,y);cx.rotate(a);cx.scale(P.face,1);
   const step=P.h>0?0:Math.sin(P.walk*2)*(Math.abs(P.vx)>10?1:0);
-  // legs
-  cx.fillStyle='#d8dcef';cx.fillRect(-6+step*2,-10,5,10);cx.fillRect(1-step*2,-10,5,10);
-  // pack
-  cx.fillStyle='#9aa0c8';cx.fillRect(-11,-26,6,14);
-  // body
-  cx.fillStyle='#eef0ff';cx.beginPath();cx.roundRect(-7,-27,14,19,4);cx.fill();
-  cx.fillStyle='#ff5d6c';cx.fillRect(-3,-22,6,3);
-  // head
-  cx.fillStyle='#eef0ff';cx.beginPath();cx.arc(0,-34,9,0,TAU);cx.fill();
-  cx.fillStyle='#2a2f60';cx.beginPath();cx.roundRect(-2,-38,10,7,3);cx.fill();
-  cx.fillStyle='rgba(143,240,255,.8)';cx.fillRect(3,-37,3,2);
-  // antenna
-  cx.strokeStyle='#ccc';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(-4,-42);cx.lineTo(-6,-48);cx.stroke();cx.fillStyle=Math.sin(t*.006)>0?'#ff5d6c':'#7a2a33';cx.beginPath();cx.arc(-6,-49,2,0,TAU);cx.fill();
-  if(P.h>0){cx.fillStyle='rgba(255,180,60,.8)';cx.beginPath();cx.moveTo(-11,-12);cx.lineTo(-8,-2-Math.random()*6);cx.lineTo(-5,-12);cx.fill()}
+  drawSuit(cx,SKIN[S.skin]||SKIN.classic,t,step,P.h>0);
   cx.restore();
 }
+
+/* ============ SKINS ============ */
+// how: free | found:<element id> | count:<n discovered> | cost:<stardust> | code
+const SKINS=[
+ {id:'classic', name:'Classic',  how:'free',         power:'No power. Just a classic.', suit:'#eef0ff',leg:'#d8dcef',pack:'#9aa0c8',trim:'#ff5d6c',visor:'#2a2f60'},
+ {id:'mars',    name:'Mars',     how:'count:20',     power:'Runs 30% faster.', speed:1.3, suit:'#e0603e',leg:'#b84a2e',pack:'#7a2f1c',trim:'#ffd25e',visor:'#2a1410'},
+ {id:'ocean',   name:'Deep Sea', how:'found:whale',  power:'Star magnet: catches stars from twice as far.', magnet:2, suit:'#3f86c6',leg:'#2f6aa0',pack:'#1f4a78',trim:'#8ff0ff',visor:'#0b2040'},
+ {id:'jungle',  name:'Jungle',   how:'found:forest', power:'Stars fall 50% more often.', starRate:1.5, suit:'#4f9a45',leg:'#3d7a35',pack:'#6b4a2b',trim:'#ffe45e',visor:'#163014'},
+ {id:'lava',    name:'Lava',     how:'found:volcano',power:'Super jump: jumps way higher.', jump:1.5, suit:'#3a2a2a',leg:'#2a1e1e',pack:'#5a4048',trim:'#ff6a2a',visor:'#ff8a3d',glow:'#ff6a2a'},
+ {id:'robot',   name:'Robot',    how:'found:robot',  power:'Your planet makes 3× stardust on its own.', idle:3, suit:'#a8b0c4',leg:'#7d8598',pack:'#5d6478',trim:'#8ff0ff',visor:'#111',eyes:true},
+ {id:'alien',   name:'Alien',    how:'found:alien',  power:'Double jump: jump again in the air.', dbl:true, suit:'#7be08f',leg:'#5cc070',pack:'#3e9a55',trim:'#d68cff',visor:'#1a3a20',face:'#9cf0a8'},
+ {id:'gold',    name:'Gold',     how:'cost:600',     power:'Every star is worth 2×.', starMult:2, suit:'#ffd25e',leg:'#e8b43a',pack:'#c08a1a',trim:'#fff6c8',visor:'#4a3000',shine:true},
+ {id:'rainbow', name:'Rainbow',  how:'cost:2000',    power:'Hints and recipes cost half.', hint:.5, suit:'rainbow',leg:'#d8dcef',pack:'#9aa0c8',trim:'#fff',visor:'#2a2f60'},
+ {id:'galaxy',  name:'Galaxy',   how:'all',          power:'Hold jump to fly, and stars are worth 2×.', fly:true, starMult:2, suit:'#3a1f6e',leg:'#2a1650',pack:'#1a0f3a',trim:'#ff8ad8',visor:'#05050f',sparkle:true},
+ {id:'olive',   name:'Kalamata', how:'code',         power:'Auto-walk to stars, and every star is worth 3×.', auto:true, starMult:3, speed:1.2, suit:'#4b2a4a',leg:'#3a1d3c',pack:'#6f8f2e',trim:'#9bb54a',visor:'#1c0c1e',leaf:true},
+ {id:'skull',   name:'Skeleton', how:'code',         power:'Auto-walk to stars, a huge star magnet, and stars fall twice as often.', auto:true, magnet:3, starRate:2, speed:1.2, suit:'#1b1b22',leg:'#1b1b22',pack:'#2a2a33',trim:'#eee',visor:'#000',skull:true},
+];
+const SKIN={};SKINS.forEach(k=>SKIN[k.id]=k);
+// secret codes: only scrambled fingerprints are stored here, so the codes can't be read from this file
+function codeHash(str){let h1=0xdeadbeef^77,h2=0x41c6ce57^77;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return(4294967296*(2097151&h2)+(h1>>>0)).toString(36)}
+const CODES={
+  '28q93nbeyfg':{skins:['olive','skull'],msg:'You unlocked both secret skins: <b>Kalamata</b> 🫒 and <b>Skeleton</b> 💀!'},
+};
+const SK=()=>SKIN[S.skin]||SKIN.classic;
+function skinUnlocked(k){
+  if(S.owned.includes(k.id))return true;
+  const [type,arg]=k.how.split(':');
+  if(type==='free')return true;
+  if(type==='found')return has.has(arg);
+  if(type==='count')return S.found.length>=+arg;
+  if(type==='all')return S.found.length>=TOTAL;
+  return false;
+}
+function skinHow(k){
+  const [type,arg]=k.how.split(':');
+  if(type==='found')return`Discover ${EL[arg].name}`;
+  if(type==='count')return`Discover ${arg} things`;
+  if(type==='all')return'Discover everything';
+  if(type==='cost')return`✨ ${fmt(+arg)}`;
+  if(type==='code')return'Secret code';
+  return'';
+}
+function drawSuit(c,k,t,step,jet){
+  const suit=k.suit==='rainbow'?`hsl(${(t*.08)%360},85%,65%)`:k.suit;
+  if(k.glow){c.shadowColor=k.glow;c.shadowBlur=8}
+  c.fillStyle=k.leg;c.fillRect(-6+step*2,-10,5,10);c.fillRect(1-step*2,-10,5,10);
+  c.fillStyle=k.pack;c.fillRect(-11,-26,6,14);
+  c.fillStyle=suit;c.beginPath();c.roundRect(-7,-27,14,19,4);c.fill();
+  c.shadowBlur=0;
+  c.fillStyle=k.trim;
+  if(k.skull){c.fillRect(-5,-24,10,1.5);c.fillRect(-5,-20,10,1.5);c.fillRect(-5,-16,10,1.5);c.fillRect(-.75,-26,1.5,14)}
+  else c.fillRect(-3,-22,6,3);
+  // head
+  c.fillStyle=k.skull?'#f2f2ea':suit;c.beginPath();c.arc(0,-34,9,0,TAU);c.fill();
+  if(k.skull){c.fillStyle='#111';c.beginPath();c.arc(-1,-35,2.4,0,TAU);c.arc(5,-35,2.4,0,TAU);c.fill();c.fillRect(1,-30,1,2);c.fillRect(3,-30,1,2)}
+  else{
+    c.fillStyle=k.face||k.visor;c.beginPath();c.roundRect(-2,-38,10,7,3);c.fill();
+    if(k.face){c.fillStyle='#111';c.beginPath();c.ellipse(1.5,-35,1.6,2.4,.3,0,TAU);c.ellipse(5.5,-35,1.6,2.4,-.3,0,TAU);c.fill()}
+    else if(k.eyes){c.fillStyle=k.trim;c.fillRect(0,-36,2,2);c.fillRect(4,-36,2,2)}
+    else{c.fillStyle='rgba(255,255,255,.7)';c.fillRect(3,-37,3,2)}
+  }
+  if(k.shine){c.fillStyle='rgba(255,255,255,.6)';c.fillRect(-5,-26,2,8)}
+  if(k.sparkle)for(let i=0;i<3;i++){const ph=(t*.002+i*2.1);c.fillStyle=`rgba(255,255,255,${.5+.5*Math.sin(ph*3)})`;c.fillRect(-5+((i*7)%11),-25+((i*5)%15),1.5,1.5)}
+  // top: antenna, leaf, or hat
+  if(k.leaf){c.fillStyle='#6f8f2e';c.beginPath();c.ellipse(4,-45,6,2.5,-.5,0,TAU);c.fill();c.strokeStyle='#5a4020';c.lineWidth=1.5;c.beginPath();c.moveTo(0,-42);c.lineTo(1,-46);c.stroke()}
+  else if(k.hat){c.fillStyle='#222';c.fillRect(-7,-44,14,2);c.fillRect(-5,-52,10,8);c.fillStyle='#d23';c.fillRect(-5,-46,10,2)}
+  else if(!k.skull){c.strokeStyle='#ccc';c.lineWidth=1.5;c.beginPath();c.moveTo(-4,-42);c.lineTo(-6,-48);c.stroke();c.fillStyle=Math.sin(t*.006)>0?k.trim:'#555';c.beginPath();c.arc(-6,-49,2,0,TAU);c.fill()}
+  if(jet){c.fillStyle='rgba(255,180,60,.8)';c.beginPath();c.moveTo(-11,-12);c.lineTo(-8,-2-Math.random()*6);c.lineTo(-5,-12);c.fill()}
+}
+let skinCanvases=[],skinsOpen=false;
+function openSkins(){
+  skinsOpen=true;
+  modal(`<h3>SKINS</h3><p>Every skin has its own power. Unlock them by discovering things, or buy them with stardust. You have ✨ <span id="skinDust">${fmt(S.dust)}</span>.</p><div id="skinGrid"></div>
+  <div id="codeRow"><input id="codeIn" maxlength="16" placeholder="Got a secret code?" aria-label="Secret code" autocomplete="off"><button id="codeGo">Enter</button></div><div id="codeMsg"></div>`,[['Done','gold',()=>{skinsOpen=false}]]);
+  $('modalCard').classList.add('wide');
+  drawSkinGrid();
+  const go=()=>tryCode($('codeIn').value);
+  $('codeGo').onclick=go;$('codeIn').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')go()};
+}
+function drawSkinGrid(){
+  const g=$('skinGrid');if(!g)return;g.innerHTML='';skinCanvases=[];
+  $('skinDust').textContent=fmt(S.dust);
+  for(const k of SKINS){
+    const open=skinUnlocked(k),cost=k.how.startsWith('cost:')?+k.how.split(':')[1]:0;
+    if(k.how==='code'&&!open)continue; // secret skins stay hidden until a code unlocks them
+    const b=document.createElement('button');b.className='skin'+(S.skin===k.id?' on':'')+(open?'':' locked');
+    const cv2=document.createElement('canvas');cv2.width=120;cv2.height=140;b.appendChild(cv2);skinCanvases.push([cv2,k]);
+    b.insertAdjacentHTML('beforeend',`<b>${k.name}</b><small class="pw">${k.power}</small><small>${S.skin===k.id?'✅ Wearing':open?'Tap to wear':'🔒 '+skinHow(k)}</small>`);
+    b.setAttribute('aria-label',`${k.name} skin. ${k.power} ${S.skin===k.id?'wearing':open?'unlocked':'locked: '+skinHow(k)}`);
+    if(!open&&cost&&S.dust<cost)b.disabled=true;
+    b.onclick=()=>{
+      if(!open){if(cost&&S.dust>=cost){S.dust-=cost;S.owned.push(k.id);SFX.found();$('codeMsg').innerHTML=`You bought the <b>${k.name}</b> skin!`}else return}
+      S.skin=k.id;SFX.pick();save();drawSkinGrid();
+    };
+    g.appendChild(b);
+  }
+  const hidden=SKINS.filter(k=>k.how==='code'&&!skinUnlocked(k)).length;
+  if(hidden)g.insertAdjacentHTML('beforeend',`<div class="skin" style="justify-content:center;opacity:.6"><span style="font-size:30px">❓</span><b>${hidden} secret</b><small>Needs a secret code</small></div>`);
+}
+function tryCode(raw){
+  const code=raw.toUpperCase().replace(/[^A-Z0-9]/g,''),key=codeHash('LP:'+code),c=CODES[key],m=$('codeMsg');
+  if(!code)return;
+  if(!c){m.innerHTML='That code doesn\'t work.';SFX.fail();$('codeIn').classList.add('shake');setTimeout(()=>$('codeIn').classList.remove('shake'),400);return}
+  if(S.codes.includes(key)){m.innerHTML='You already used that code.';SFX.known();return}
+  S.codes.push(key);
+  for(const id of c.skins){if(!S.owned.includes(id))S.owned.push(id)}S.skin=c.skins[0];
+  SFX.found();m.innerHTML=c.msg;$('codeIn').value='';save();drawSkinGrid();
+}
+function drawSkinPreviews(t){
+  if(!skinsOpen||$('modal').style.display!=='flex'){skinsOpen=false;return}
+  for(const [c2,k] of skinCanvases){const g=c2.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,120,140);g.translate(60,126);g.scale(2.1,2.1);drawSuit(g,k,t,0,false)}
+}
+$('skinsBtn').onclick=openSkins;
+let skinCount=SKINS.filter(skinUnlocked).length;
+function checkNewSkins(){const n=SKINS.filter(skinUnlocked).length;if(n>skinCount){const k=SKINS.filter(skinUnlocked).pop();toast(`👕 New skin unlocked: <b>${k.name}</b>! Open Skins to wear it.`,4000)}skinCount=n}
 
 /* ============ MAIN LOOP ============ */
 let last=performance.now(),uiT=0;
 function loop(t){
   const dt=Math.min(.05,(t-last)/1000);last=t;
-  update(dt);draw(t);
+  update(dt);draw(t);drawSkinPreviews(t);
   if(t-uiT>150){uiT=t;$('dust').innerHTML=`✨ ${fmt(S.dust)} <small>stardust</small>`;updateTools()}
   requestAnimationFrame(loop);
 }
