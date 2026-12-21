@@ -23,7 +23,7 @@ h1{font:800 20px/1 Bitter,serif;margin:0 6px 0 2px;letter-spacing:.2px;color:#d9
 #clock,#goal{font-size:13px;color:var(--dim);background:rgba(0,0,0,.3);border-radius:999px;padding:5px 10px;border:1px solid var(--line)}
 #goal b{color:var(--gold)}
 .sp{flex:1}
-nav{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:6px;z-index:3;max-width:calc(100% - 16px);flex-wrap:wrap;justify-content:center}
+nav{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:6px;z-index:3;width:max-content;max-width:calc(100% - 16px);flex-wrap:wrap;justify-content:center}
 button{font:700 14px "Nunito Sans",sans-serif;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:11px;min-height:44px;min-width:44px;padding:0 12px;cursor:pointer}
 button:hover{background:rgba(255,255,255,.12)}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -72,6 +72,7 @@ kbd{font:11px "Nunito Sans";opacity:.6;margin-left:4px}
  <button id="zOut" aria-label="Zoom out">−</button>
  <button id="zIn" aria-label="Zoom in">+</button>
  <button id="pause">Pause<kbd>Space</kbd></button>
+ <button id="music" title="Calm background music (M)" aria-label="Music">♪ On</button>
  <button id="help">How to play</button>
 </nav>
 <div class="ov" id="intro"><div>
@@ -84,7 +85,7 @@ kbd{font:11px "Nunito Sans";opacity:.6;margin-left:4px}
   <li><b>Plant and grow trees.</b> Trees make sugar in daylight. Plant saplings above your roots and tap a tree to grow it.</li>
   <li><b>Reclaim the city.</b> Roots crowding a building's foundation and trees beside it crack the concrete. Overgrow every building to win.</li>
  </ul>
- <p style="color:var(--dim);font-size:13px;margin:-6px 0 14px">Drag empty space to look around. Scroll or pinch to zoom. Your forest saves itself in this browser.</p>
+ <p style="color:var(--dim);font-size:13px;margin:-6px 0 14px">Drag empty space to look around. Scroll or pinch to zoom. Your forest saves itself in this browser. Tap ♪ or press M to turn the calm music on or off.</p>
  <div class="row"><button class="gold" id="go">Begin</button><button id="fresh" class="hid">Start a new forest</button></div>
 </div></div>
 <div class="ov hid" id="win"><div>
@@ -452,6 +453,69 @@ $('zIn').onclick=()=>zoomAt(1.2,vw/2,vh/2);$('zOut').onclick=()=>zoomAt(1/1.2,vw
 $('pause').onclick=()=>{paused=!paused;$('pause').firstChild.textContent=paused?'Resume':'Pause'};
 $('help').onclick=()=>{$('go').textContent='Back to the forest';$('fresh').classList.remove('hid');$('intro').classList.remove('hid')};
 
+/* ---------- calm background music (generated live, no files) ---------- */
+const Music=(()=>{
+ let ac=null,out,wet,timer=0,next=0,step=0,on=localStorage.getItem('treesimulator-music')!=='off';
+ const hz=m=>440*2**((m-69)/12);
+ // Slow, warm progression in D: Dmaj9, Bm7, Gmaj9, Asus2 (bass, then pad tones)
+ const CHORDS=[[38,62,66,69,73,76],[35,62,66,69,71,74],[31,59,62,66,69,74],[33,61,64,69,71,76]];
+ const BELL=[74,76,78,81,83,86,88,90];// D major pentatonic, high
+ const BAR=9;// seconds per chord
+ function init(){
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
+  ac=new AC();
+  out=ac.createGain();out.gain.value=0;
+  const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2400;lp.Q.value=.3;
+  const rev=ac.createConvolver(),len=ac.sampleRate*4,ir=ac.createBuffer(2,len,ac.sampleRate);
+  for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**3}
+  rev.buffer=ir;wet=ac.createGain();wet.gain.value=.55;
+  out.connect(lp);lp.connect(ac.destination);lp.connect(rev);rev.connect(wet);wet.connect(ac.destination);
+  return true;
+ }
+ function tone(f,t,dur,vol,type,atk,rel){
+  const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+atk);
+  g.gain.setValueAtTime(vol,t+Math.max(atk,dur-rel));g.gain.linearRampToValueAtTime(0,t+dur);
+  o.connect(g);g.connect(out);o.start(t);o.stop(t+dur+.05);
+ }
+ function bar(t){
+  const ch=CHORDS[step++%CHORDS.length];
+  tone(hz(ch[0]),t,BAR+3,.11,'sine',2.5,4);
+  for(const m of ch.slice(1)){
+   const v=.022+Math.random()*.008;
+   tone(hz(m),t,BAR+4,v,'triangle',3.5,4.5);
+   tone(hz(m)*1.004,t+.2,BAR+4,v*.6,'sine',4,4.5);
+  }
+  // a few soft, unhurried bell notes over each chord
+  let bt=t+1+Math.random()*2;
+  while(bt<t+BAR-1){
+   if(Math.random()<.7){const f=hz(BELL[Math.random()*BELL.length|0]);tone(f,bt,3.2,.035,'sine',.02,3.1);tone(f*2,bt,1.4,.008,'sine',.02,1.3)}
+   bt+=1.6+Math.random()*2.6;
+  }
+ }
+ function tick(){while(next<ac.currentTime+1.5){bar(next);next+=BAR}}
+ function play(){
+  if(!ac&&!init())return;
+  ac.resume();
+  if(!timer){next=Math.max(next,ac.currentTime+.1);tick();timer=setInterval(tick,500)}
+  out.gain.cancelScheduledValues(ac.currentTime);out.gain.setTargetAtTime(.8,ac.currentTime,1.5);
+ }
+ function stop(){
+  if(!ac)return;clearInterval(timer);timer=0;
+  out.gain.cancelScheduledValues(ac.currentTime);out.gain.setTargetAtTime(0,ac.currentTime,.4);
+  setTimeout(()=>{if(!timer)ac.suspend()},2500);
+ }
+ function ui(){$('music').setAttribute('aria-pressed',on);$('music').textContent=on?'♪ On':'♪ Off';$('music').style.opacity=on?'':'.6'}
+ function toggle(){if(on&&!timer&&!document.hidden){play();return}on=!on;try{localStorage.setItem('treesimulator-music',on?'on':'off')}catch(e){}ui();on?play():stop()}
+ // browsers only allow sound after a tap, so start on the first interaction
+ function first(e){if(e.target.id=='music'||e.key&&e.key.toLowerCase()=='m')return;removeEventListener('pointerdown',first,true);removeEventListener('keydown',first,true);if(on&&!document.hidden)play()}
+ addEventListener('pointerdown',first,true);addEventListener('keydown',first,true);
+ document.addEventListener('visibilitychange',()=>{if(!ac||!on)return;document.hidden?stop():play()});
+ ui();
+ return{toggle,ui};
+})();
+$('music').onclick=e=>{Music.toggle()};
+
 /* ---------- input ---------- */
 function pick(wx,wy){
  for(const f of S.fungi)if((wx-f.x)**2+(wy-f.y)**2<34*34)return{k:'f',o:f};
@@ -494,7 +558,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*.00
 const keys=new Set();
 addEventListener('keydown',e=>{if(e.target.tagName=='BUTTON'&&(e.key==' '||e.key=='Enter'))return;keys.add(e.key.toLowerCase());
  if(e.key=='1')setTool('root');if(e.key=='2')setTool('plant');if(e.key==' '){e.preventDefault();$('pause').click()}
- if(e.key=='Escape'){sel=null;drag=null;renderCard()}if(e.key=='+'||e.key=='=')$('zIn').click();if(e.key=='-')$('zOut').click()});
+ if(e.key=='Escape'){sel=null;drag=null;renderCard()}if(e.key=='+'||e.key=='=')$('zIn').click();if(e.key=='-')$('zOut').click();if(e.key.toLowerCase()=='m'&&!e.repeat)Music.toggle()});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 
 /* ---------- loop, save ---------- */
