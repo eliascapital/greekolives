@@ -72,11 +72,12 @@ h1 span{font:800 13px "Nunito Sans";color:var(--dim);letter-spacing:0}
 #modal .row{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
 #modal .gold{background:var(--gold);color:#2a1d05;border-color:var(--gold)}
 #modal .card.wide{max-width:560px;max-height:calc(100vh - 32px);overflow-y:auto}
-#skinGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}
-.skin{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;background:rgba(0,0,0,.25);border-radius:12px;min-height:130px;font-size:12px;line-height:1.2}
+#skinGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:10px}
+.skin{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;background:rgba(0,0,0,.25);border-radius:12px;min-height:150px;font-size:12px;line-height:1.25}
 .skin canvas{width:60px;height:70px}
 .skin b{font-size:13px}
 .skin small{color:var(--dim);font-size:11px}
+.skin small.pw{color:var(--acc);font-size:11px;padding:0 2px}
 .skin.on{outline:2px solid var(--acc);background:rgba(143,240,255,.1)}
 .skin.locked canvas{filter:brightness(0) opacity(.45)}
 #codeRow{display:flex;gap:6px;margin-top:14px}
@@ -311,6 +312,7 @@ const KEY='littleplanet-v1';
 function fresh(){return{v:1,found:BASE.slice(),order:BASE.slice(),dust:0,hints:0,ang:0,last:Date.now(),seen:[],stars:0,skin:'classic',owned:['classic'],codes:[]}}
 let S=fresh();
 try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.v==1){S=Object.assign(fresh(),j);S.found=S.found.filter(id=>EL[id])}}catch(e){}
+S.owned=S.owned.filter(id=>['classic','mars','ocean','jungle','lava','robot','alien','gold','rainbow','galaxy','olive','skull'].includes(id));if(!S.owned.includes(S.skin))S.skin='classic';S.codes=S.codes.filter(c=>c===c.toLowerCase());
 let has=new Set(S.found);
 function save(){S.last=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const fmt=n=>Math.floor(n).toLocaleString('en-US');
@@ -428,7 +430,7 @@ $('search').addEventListener('input',drawGrid);
 /* ---- hints (paid with stardust) ---- */
 let hintTarget=null;
 function makeable(){const out=[];for(const k in RECIPE){const [a,b]=k.split('+'),r=RECIPE[k];if(!has.has(r)&&has.has(a)&&has.has(b))out.push({a,b,r})}return out}
-const hintCost=()=>10+S.found.length*2;
+const hintCost=()=>Math.round((10+S.found.length*2)*(SK().hint||1));
 const revealCost=()=>hintCost()*3;
 function updateTools(){
   $('hint').textContent=`💡 Hint · ✨${fmt(hintCost())}`;
@@ -522,8 +524,8 @@ shown=Planet.R();
 
 /* ---- falling stars: run to catch them for stardust ---- */
 let nextStar=1.5;
-function starValue(){return 3+Math.floor(S.found.length*0.6)}
-function idleRate(){return S.found.length*0.05} // stardust per second from your living planet
+function starValue(){return(3+Math.floor(S.found.length*0.6))*(SK().starMult||1)}
+function idleRate(){return S.found.length*0.05*(SK().idle||1)} // stardust per second from your living planet
 
 /* ---- input ---- */
 const keys={};
@@ -532,22 +534,24 @@ addEventListener('keydown',e=>{
   if($('modal').style.display==='flex'){if(e.key==='Escape')$('modal').style.display='none';return}
   const k=e.key.toLowerCase();keys[k]=true;
   if(['arrowleft','arrowright','arrowup',' '].includes(k))e.preventDefault();
-  if((k==='w'||k==='arrowup'||k===' ')&&!e.repeat)jump();
+  if(k==='w'||k==='arrowup'||k===' '){jumpHeld=true;if(!e.repeat)jump()}
   if(k==='m'&&!e.repeat)Music.toggle();
   if(k==='k'&&!e.repeat)openSkins();
 });
-addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false;if(k==='w'||k==='arrowup'||k===' ')jumpHeld=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const held={l:false,r:false};
 function hold(id,k){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();held[k]=true;b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>held[k]=false))}
 hold('bl','l');hold('br','r');
-$('bj').addEventListener('pointerdown',e=>{e.preventDefault();jump()});
+$('bj').addEventListener('pointerdown',e=>{e.preventDefault();jumpHeld=true;jump()});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>$('bj').addEventListener(ev,()=>jumpHeld=false));
 // tap/click the planet: run toward that side; tap above it: jump
 let ptr=null;
 cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();ptr={x:e.clientX-r.left,y:e.clientY-r.top,id:e.pointerId};cv.setPointerCapture(e.pointerId);if(ptr.y<H*.3)jump()});
 cv.addEventListener('pointermove',e=>{if(ptr&&e.pointerId===ptr.id){const r=cv.getBoundingClientRect();ptr.x=e.clientX-r.left;ptr.y=e.clientY-r.top}});
 ['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,()=>ptr=null));
-function jump(){if(P.h<=0.5){P.vh=300;SFX.jump()}}
+let jumpHeld=false;
+function jump(){const k=SK();if(P.h<=0.5){P.vh=300*(k.jump||1);P.jumps=1;SFX.jump()}else if(k.dbl&&(P.jumps||1)<2){P.vh=300;P.jumps=2;SFX.jump()}}
 
 /* ---- update ---- */
 function update(dt){
@@ -557,12 +561,18 @@ function update(dt){
   if(keys.d||keys.arrowright||held.r)dir+=1;
   if(ptr&&ptr.y>=H*.3)dir+=ptr.x<W/2-20?-1:ptr.x>W/2+20?1:0;
   dir=Math.max(-1,Math.min(1,dir));
-  const speed=150;
+  const k=SK();
+  if(k.auto&&!dir){ // auto-walk: head for the nearest star, or keep strolling
+    let best=null,bd=1e9;for(const s of stars){const d=((s.a-P.ang)%TAU+TAU+Math.PI)%TAU-Math.PI;if(Math.abs(d)<Math.abs(bd)){bd=d;best=s}}
+    dir=best?(Math.abs(bd)*shown<6?0:Math.sign(bd)):P.face;
+  }
+  const speed=150*(k.speed||1);
   P.vx+=(dir*speed-P.vx)*Math.min(1,dt*10);
   P.ang+=P.vx/shown*dt;
   if(dir)P.face=dir;
   P.walk+=Math.abs(P.vx)*dt*.08;
-  P.vh-=800*dt;P.h+=P.vh*dt;if(P.h<0){P.h=0;P.vh=0}
+  if(k.fly&&jumpHeld&&P.h>0&&P.h<260)P.vh=Math.max(P.vh,140);
+  P.vh-=800*dt;P.h+=P.vh*dt;if(P.h<0){P.h=0;P.vh=0;P.jumps=0}
   cam+=(P.ang-cam)*Math.min(1,dt*6);
   // critters
   for(const c of critters){
@@ -574,12 +584,13 @@ function update(dt){
   for(const s of statics)s.born+=dt;
   // stars
   nextStar-=dt;
-  if(nextStar<=0&&stars.length<6){nextStar=3+Math.random()*4;stars.push({a:P.ang+(Math.random()*2-1)*2.4,alt:420,life:30,fall:true,tw:Math.random()*6})}
+  if(nextStar<=0&&stars.length<6){nextStar=(3+Math.random()*4)/(SK().starRate||1);stars.push({a:P.ang+(Math.random()*2-1)*2.4,alt:420,life:30,fall:true,tw:Math.random()*6})}
   for(let i=stars.length-1;i>=0;i--){
     const s=stars[i];s.tw+=dt;
     if(s.fall){s.alt-=260*dt;if(s.alt<=14){s.alt=14;s.fall=false}}else s.life-=dt;
     let d=Math.abs(((s.a-P.ang)%TAU+TAU+Math.PI)%TAU-Math.PI)*shown;
-    if(d<26&&Math.abs(s.alt-(P.h+18))<34){const v=starValue();S.dust+=v;S.stars++;SFX.star();fx.push({t:0,kind:'pop',a:s.a,alt:s.alt,text:'+'+v});stars.splice(i,1);continue}
+    const mg=SK().magnet||1;
+    if(d<26*mg&&Math.abs(s.alt-(P.h+18))<34*mg){const v=starValue();S.dust+=v;S.stars++;SFX.star();fx.push({t:0,kind:'pop',a:s.a,alt:s.alt,text:'+'+v});stars.splice(i,1);continue}
     if(s.life<=0)stars.splice(i,1);
   }
   S.dust+=idleRate()*dt;
@@ -683,28 +694,26 @@ function drawAstronaut(a,r,t){
 /* ============ SKINS ============ */
 // how: free | found:<element id> | count:<n discovered> | cost:<stardust> | code
 const SKINS=[
- {id:'classic', name:'Classic',      how:'free',            suit:'#eef0ff',leg:'#d8dcef',pack:'#9aa0c8',trim:'#ff5d6c',visor:'#2a2f60'},
- {id:'mars',    name:'Mars',         how:'count:20',        suit:'#e0603e',leg:'#b84a2e',pack:'#7a2f1c',trim:'#ffd25e',visor:'#2a1410'},
- {id:'ocean',   name:'Deep Sea',     how:'found:whale',     suit:'#3f86c6',leg:'#2f6aa0',pack:'#1f4a78',trim:'#8ff0ff',visor:'#0b2040'},
- {id:'jungle',  name:'Jungle',       how:'found:forest',    suit:'#4f9a45',leg:'#3d7a35',pack:'#6b4a2b',trim:'#ffe45e',visor:'#163014'},
- {id:'lava',    name:'Lava',         how:'found:volcano',   suit:'#3a2a2a',leg:'#2a1e1e',pack:'#5a4048',trim:'#ff6a2a',visor:'#ff8a3d',glow:'#ff6a2a'},
- {id:'robot',   name:'Robot',        how:'found:robot',     suit:'#a8b0c4',leg:'#7d8598',pack:'#5d6478',trim:'#8ff0ff',visor:'#111',eyes:true},
- {id:'alien',   name:'Alien',        how:'found:alien',     suit:'#7be08f',leg:'#5cc070',pack:'#3e9a55',trim:'#d68cff',visor:'#1a3a20',face:'#9cf0a8'},
- {id:'gold',    name:'Gold',         how:'cost:600',        suit:'#ffd25e',leg:'#e8b43a',pack:'#c08a1a',trim:'#fff6c8',visor:'#4a3000',shine:true},
- {id:'rainbow', name:'Rainbow',      how:'cost:2000',       suit:'rainbow',leg:'#d8dcef',pack:'#9aa0c8',trim:'#fff',visor:'#2a2f60'},
- {id:'galaxy',  name:'Galaxy',       how:'all',        suit:'#3a1f6e',leg:'#2a1650',pack:'#1a0f3a',trim:'#ff8ad8',visor:'#05050f',sparkle:true},
- {id:'olive',   name:'Kalamata',     how:'code',            suit:'#4b2a4a',leg:'#3a1d3c',pack:'#6f8f2e',trim:'#9bb54a',visor:'#1c0c1e',leaf:true},
- {id:'skull',   name:'Skeleton',     how:'code',            suit:'#1b1b22',leg:'#1b1b22',pack:'#2a2a33',trim:'#eee',visor:'#000',skull:true},
- {id:'snow',    name:'Snowman',      how:'code',            suit:'#ffffff',leg:'#e8f0ff',pack:'#c8d8f0',trim:'#ff7a2e',visor:'#1a1a2a',hat:true},
+ {id:'classic', name:'Classic',  how:'free',         power:'No power. Just a classic.', suit:'#eef0ff',leg:'#d8dcef',pack:'#9aa0c8',trim:'#ff5d6c',visor:'#2a2f60'},
+ {id:'mars',    name:'Mars',     how:'count:20',     power:'Runs 30% faster.', speed:1.3, suit:'#e0603e',leg:'#b84a2e',pack:'#7a2f1c',trim:'#ffd25e',visor:'#2a1410'},
+ {id:'ocean',   name:'Deep Sea', how:'found:whale',  power:'Star magnet: catches stars from twice as far.', magnet:2, suit:'#3f86c6',leg:'#2f6aa0',pack:'#1f4a78',trim:'#8ff0ff',visor:'#0b2040'},
+ {id:'jungle',  name:'Jungle',   how:'found:forest', power:'Stars fall 50% more often.', starRate:1.5, suit:'#4f9a45',leg:'#3d7a35',pack:'#6b4a2b',trim:'#ffe45e',visor:'#163014'},
+ {id:'lava',    name:'Lava',     how:'found:volcano',power:'Super jump: jumps way higher.', jump:1.5, suit:'#3a2a2a',leg:'#2a1e1e',pack:'#5a4048',trim:'#ff6a2a',visor:'#ff8a3d',glow:'#ff6a2a'},
+ {id:'robot',   name:'Robot',    how:'found:robot',  power:'Your planet makes 3× stardust on its own.', idle:3, suit:'#a8b0c4',leg:'#7d8598',pack:'#5d6478',trim:'#8ff0ff',visor:'#111',eyes:true},
+ {id:'alien',   name:'Alien',    how:'found:alien',  power:'Double jump: jump again in the air.', dbl:true, suit:'#7be08f',leg:'#5cc070',pack:'#3e9a55',trim:'#d68cff',visor:'#1a3a20',face:'#9cf0a8'},
+ {id:'gold',    name:'Gold',     how:'cost:600',     power:'Every star is worth 2×.', starMult:2, suit:'#ffd25e',leg:'#e8b43a',pack:'#c08a1a',trim:'#fff6c8',visor:'#4a3000',shine:true},
+ {id:'rainbow', name:'Rainbow',  how:'cost:2000',    power:'Hints and recipes cost half.', hint:.5, suit:'rainbow',leg:'#d8dcef',pack:'#9aa0c8',trim:'#fff',visor:'#2a2f60'},
+ {id:'galaxy',  name:'Galaxy',   how:'all',          power:'Hold jump to fly, and stars are worth 2×.', fly:true, starMult:2, suit:'#3a1f6e',leg:'#2a1650',pack:'#1a0f3a',trim:'#ff8ad8',visor:'#05050f',sparkle:true},
+ {id:'olive',   name:'Kalamata', how:'code',         power:'Auto-walk to stars, and every star is worth 3×.', auto:true, starMult:3, speed:1.2, suit:'#4b2a4a',leg:'#3a1d3c',pack:'#6f8f2e',trim:'#9bb54a',visor:'#1c0c1e',leaf:true},
+ {id:'skull',   name:'Skeleton', how:'code',         power:'Auto-walk to stars, a huge star magnet, and stars fall twice as often.', auto:true, magnet:3, starRate:2, speed:1.2, suit:'#1b1b22',leg:'#1b1b22',pack:'#2a2a33',trim:'#eee',visor:'#000',skull:true},
 ];
 const SKIN={};SKINS.forEach(k=>SKIN[k.id]=k);
-// secret codes (typed in the Skins window, any capitals)
+// secret codes: only scrambled fingerprints are stored here, so the codes can't be read from this file
+function codeHash(str){let h1=0xdeadbeef^77,h2=0x41c6ce57^77;for(let i=0;i<str.length;i++){const ch=str.charCodeAt(i);h1=Math.imul(h1^ch,2654435761);h2=Math.imul(h2^ch,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507);h1^=Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507);h2^=Math.imul(h1^(h1>>>13),3266489909);return(4294967296*(2097151&h2)+(h1>>>0)).toString(36)}
 const CODES={
-  OLIVE:{skin:'olive',msg:'You unlocked the <b>Kalamata</b> skin! 🫒'},
-  SKULLRUN:{skin:'skull',msg:'You unlocked the <b>Skeleton</b> skin! 💀'},
-  SNOWBALL:{skin:'snow',msg:'You unlocked the <b>Snowman</b> skin! ⛄'},
-  STARDUST:{dust:250,msg:'You got <b>✨ 250 stardust</b>!'},
+  '28q93nbeyfg':{skins:['olive','skull'],msg:'You unlocked both secret skins: <b>Kalamata</b> 🫒 and <b>Skeleton</b> 💀!'},
 };
+const SK=()=>SKIN[S.skin]||SKIN.classic;
 function skinUnlocked(k){
   if(S.owned.includes(k.id))return true;
   const [type,arg]=k.how.split(':');
@@ -753,7 +762,7 @@ function drawSuit(c,k,t,step,jet){
 let skinCanvases=[],skinsOpen=false;
 function openSkins(){
   skinsOpen=true;
-  modal(`<h3>SKINS</h3><p>Unlock skins by discovering things, or buy them with stardust. You have ✨ <span id="skinDust">${fmt(S.dust)}</span>.</p><div id="skinGrid"></div>
+  modal(`<h3>SKINS</h3><p>Every skin has its own power. Unlock them by discovering things, or buy them with stardust. You have ✨ <span id="skinDust">${fmt(S.dust)}</span>.</p><div id="skinGrid"></div>
   <div id="codeRow"><input id="codeIn" maxlength="16" placeholder="Got a secret code?" aria-label="Secret code" autocomplete="off"><button id="codeGo">Enter</button></div><div id="codeMsg"></div>`,[['Done','gold',()=>{skinsOpen=false}]]);
   $('modalCard').classList.add('wide');
   drawSkinGrid();
@@ -768,8 +777,8 @@ function drawSkinGrid(){
     if(k.how==='code'&&!open)continue; // secret skins stay hidden until a code unlocks them
     const b=document.createElement('button');b.className='skin'+(S.skin===k.id?' on':'')+(open?'':' locked');
     const cv2=document.createElement('canvas');cv2.width=120;cv2.height=140;b.appendChild(cv2);skinCanvases.push([cv2,k]);
-    b.insertAdjacentHTML('beforeend',`<b>${k.name}</b><small>${S.skin===k.id?'Wearing':open?'Tap to wear':skinHow(k)}</small>`);
-    b.setAttribute('aria-label',`${k.name} skin, ${S.skin===k.id?'wearing':open?'unlocked':'locked: '+skinHow(k)}`);
+    b.insertAdjacentHTML('beforeend',`<b>${k.name}</b><small class="pw">${k.power}</small><small>${S.skin===k.id?'✅ Wearing':open?'Tap to wear':'🔒 '+skinHow(k)}</small>`);
+    b.setAttribute('aria-label',`${k.name} skin. ${k.power} ${S.skin===k.id?'wearing':open?'unlocked':'locked: '+skinHow(k)}`);
     if(!open&&cost&&S.dust<cost)b.disabled=true;
     b.onclick=()=>{
       if(!open){if(cost&&S.dust>=cost){S.dust-=cost;S.owned.push(k.id);SFX.found();$('codeMsg').innerHTML=`You bought the <b>${k.name}</b> skin!`}else return}
@@ -778,16 +787,15 @@ function drawSkinGrid(){
     g.appendChild(b);
   }
   const hidden=SKINS.filter(k=>k.how==='code'&&!skinUnlocked(k)).length;
-  if(hidden)g.insertAdjacentHTML('beforeend',`<div class="skin" style="justify-content:center;opacity:.6"><span style="font-size:30px">❓</span><b>${hidden} secret</b><small>Find the codes</small></div>`);
+  if(hidden)g.insertAdjacentHTML('beforeend',`<div class="skin" style="justify-content:center;opacity:.6"><span style="font-size:30px">❓</span><b>${hidden} secret</b><small>Needs a secret code</small></div>`);
 }
 function tryCode(raw){
-  const code=raw.trim().toUpperCase().replace(/\s+/g,''),c=CODES[code],m=$('codeMsg');
+  const code=raw.toUpperCase().replace(/[^A-Z0-9]/g,''),key=codeHash('LP:'+code),c=CODES[key],m=$('codeMsg');
   if(!code)return;
   if(!c){m.innerHTML='That code doesn\'t work.';SFX.fail();$('codeIn').classList.add('shake');setTimeout(()=>$('codeIn').classList.remove('shake'),400);return}
-  if(S.codes.includes(code)){m.innerHTML='You already used that code.';SFX.known();return}
-  S.codes.push(code);
-  if(c.skin){if(!S.owned.includes(c.skin))S.owned.push(c.skin);S.skin=c.skin}
-  if(c.dust)S.dust+=c.dust;
+  if(S.codes.includes(key)){m.innerHTML='You already used that code.';SFX.known();return}
+  S.codes.push(key);
+  for(const id of c.skins){if(!S.owned.includes(id))S.owned.push(id)}S.skin=c.skins[0];
   SFX.found();m.innerHTML=c.msg;$('codeIn').value='';save();drawSkinGrid();
 }
 function drawSkinPreviews(t){
