@@ -47,5 +47,14 @@ window.GAMES = [
     thumb: "img/snowballsiege.webp",
     blurb: "Skeletons are marching on your snow castle. Build snow forts, frost forts and catapults and throw snowballs to survive 20 waves.",
     controls: "Build: 1/2/3 then click · Throw: click · Upgrade/sell: click a fort · Next wave: Space · Fast: F · Pause: P"
+  },
+  {
+    id: "starminer",
+    title: "Star Miner",
+    by: "eliascapital",
+    url: "starminer/",
+    thumb: "img/starminer.webp",
+    blurb: "An idle game in space. Tap an asteroid for stardust, build drones, rockets, moon bases and black holes, then go supernova to get even faster.",
+    controls: "Mine: click the asteroid or Space · Buy: click a machine or upgrade · Music: M · Sounds: S"
   }
 ];
