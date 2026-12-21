@@ -45,7 +45,7 @@ window.GAMES = [
     by: "eliascapital",
     url: "snowballsiege/",
     thumb: "img/snowballsiege.webp",
-    blurb: "Skeletons are marching on your snow castle. Build snow forts, frost forts and catapults and throw snowballs to survive 20 waves.",
-    controls: "Build: 1/2/3 then click · Throw: click · Upgrade/sell: click a fort · Next wave: Space · Fast: F · Pause: P"
+    blurb: "Skeletons are marching on your snow castle. Build forts, unlock new ones as you survive, and throw snowballs to last 20 waves, from Easy to Nightmare.",
+    controls: "Pick difficulty on the title screen · Build: 1-6 then click (new forts unlock at waves 5, 10, 15) · Throw: click · Upgrade/sell: click a fort · Next wave: Space · Fast: F · Pause: P"
   }
 ];
