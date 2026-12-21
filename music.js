@@ -113,8 +113,15 @@
   let btn;
   function ui() {
     if (!btn) return;
-    btn.textContent = on ? "♪ ON" : "♪ OFF";
-    btn.setAttribute("aria-pressed", on);
+    // pixel speaker: sound waves when playing, a red X when muted
+    btn.innerHTML = '<svg viewBox="0 0 16 16" width="24" height="24" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<path fill="currentColor" d="M0 5h3l4-4h2v14H7l-4-4H0z"/>' +
+      (on ? '<path fill="currentColor" d="M11 6h2v4h-2zM14 3h2v10h-2z"/>'
+          : '<path stroke="#ff5a5a" stroke-width="2" d="M10 5l6 6M16 5l-6 6"/>') +
+      '</svg><span>' + (on ? "MUSIC" : "MUTED") + '</span>';
+    btn.title = (on ? "Mute music" : "Unmute music") + " (M)";
+    btn.setAttribute("aria-label", on ? "Mute music" : "Unmute music");
+    btn.setAttribute("aria-pressed", !on);
     btn.classList.toggle("off", !on);
   }
   function toggle() {
