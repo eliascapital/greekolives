@@ -61,6 +61,8 @@ kbd{font:11px "Nunito Sans";opacity:.6;margin-left:4px}
 .code{display:flex;gap:6px;margin-top:14px}
 .code input{flex:1;font:700 15px "Nunito Sans",sans-serif;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:11px;padding:0 12px;min-height:44px;text-transform:uppercase;letter-spacing:1px;user-select:text;-webkit-user-select:text}
 .code input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.bigcode{font:800 40px/1 Bitter,serif;letter-spacing:6px;text-align:center;color:var(--gold);margin:12px 0 0;min-height:0}.bigcode:empty{display:none}
+.hp{display:inline-flex;align-items:center;gap:5px;margin:0 3px;font-weight:700;color:var(--ink)}.hp i{width:64px;height:8px;background:rgba(255,255,255,.12);border-radius:9px;overflow:hidden;display:block}.hp u{display:block;height:100%;background:var(--c);transition:width .3s}
 .codemsg{min-height:1.4em;margin:6px 0 0;font-size:14px;color:var(--dim)}
 @media(max-width:640px){.skin canvas{width:84px;height:84px}.ov h2{font-size:34px}h1{font-size:17px}#clock{display:none}.chip{padding:3px 8px;font-size:13px}#card{top:auto;bottom:118px;right:8px}kbd{display:none}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
@@ -100,7 +102,7 @@ kbd{font:11px "Nunito Sans";opacity:.6;margin-left:4px}
   <li><b>Reclaim the city.</b> Roots crowding a building's foundation and trees beside it crack the concrete. Overgrow every building to win.</li>
  </ul>
  <p style="color:var(--dim);font-size:13px;margin:-6px 0 14px">Drag empty space to look around. Scroll or pinch to zoom. Your forest saves itself in this browser. Tap ♪ or press M to turn the calm music on or off. Tap Skins to change how your trees look.</p>
- <div class="row"><button class="gold" id="go">Begin</button><button id="fresh" class="hid">Start a new forest</button></div>
+ <div class="row"><button class="gold" id="go">Begin</button><button id="fresh" class="hid">Start a new forest</button><button id="vsBtn">1v1 online</button></div>
 </div></div>
 <div class="ov hid" id="skins"><div>
  <h2>Tree skins</h2>
@@ -110,8 +112,17 @@ kbd{font:11px "Nunito Sans";opacity:.6;margin-left:4px}
  <p id="codeMsg" class="codemsg"></p>
  <div class="row"><button class="gold" id="skinsDone">Back to the forest</button></div>
 </div></div>
+<div class="ov hid" id="lobby"><div>
+ <h2>1v1 online</h2>
+ <p class="lede">Two forests, one city, not enough water. Race your rival for water, sugar and minerals. Grow roots into the pockets they drink from and drain them dry. A forest that runs out of water or sugar starts to wither, and the last forest standing wins.</p>
+ <div class="row"><button class="gold" id="hostBtn">Create a game</button></div>
+ <p class="bigcode" id="codeShow"></p>
+ <form class="code" id="joinForm" autocomplete="off"><input id="joinIn" maxlength="5" placeholder="Rival's code" aria-label="Game code" spellcheck="false"><button>Join</button></form>
+ <p id="lobbyMsg" class="codemsg"></p>
+ <div class="row"><button id="lobbyBack">Back</button></div>
+</div></div>
 <div class="ov hid" id="win"><div>
- <h2>The city is a forest</h2>
+ <h2 id="winH">The city is a forest</h2>
  <p class="lede" id="winTxt"></p>
  <div class="row"><button class="gold" id="keep">Keep growing</button><button id="again">Plant a new forest</button></div>
 </div></div>
@@ -138,14 +149,20 @@ const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 const $=id=>document.getElementById(id);
 let S,soilImg,vw=0,vh=0,dpr=1,tool='root',paused=false,sel=null,drag=null,hover=null,cardDown=false;
 const pointers=new Map();
-const acc={s:0,w:0,n:0,p:0},rate={s:0,w:0,n:0,p:0};let accT=0,slow=0;
+const acc={s:0,w:0,n:0,p:0},rate={s:0,w:0,n:0,p:0};let accT=0,slow=0,ACC=acc,RATE=rate;
+/* 1v1: VS is null in solo. Each player's res/segs/trees live in S.pl[i]; use(i) points S.res/S.segs/S.trees at them. */
+let VS=null;const PNAME=['Green','Purple'],PCOL=['#9be564','#c9a0ff'],ROOTC=['#d3efb0','#e2cdff'];
+function use(i){if(!VS||i==null)return;const P=S.pl[i];S.res=P.res;S.segs=P.segs;S.trees=P.trees;S.me=i;ACC=P.acc;RATE=P.rate}
+function each(fn){if(!VS)return fn(null);for(const i of[0,1]){use(i);fn(i)}use(VS.me)}
+const mine=o=>!VS||o.own===S.me;
 
 function rng(seed){return()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 function dSeg(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;let t=l?((px-ax)*dx+(py-ay)*dy)/l:0;t=clamp(t,0,1);const x=ax+dx*t,y=ay+dy*t;return[(px-x)**2+(py-y)**2,x,y]}
 const tip=s=>[s.x1+(s.x2-s.x1)*s.g,s.y1+(s.y2-s.y1)*s.g];
 
-function newGame(){
+function newGame(vs){
+ if(vs)return newVs();
  const r=rng(20261219);
  const B=[[560,150,180,'Laundromat'],[800,120,300,'Apartment block'],[1060,220,140,'Supermarket'],[1400,140,420,'Office tower'],[1700,260,200,'Parking garage'],[2100,170,260,'Old school'],[2420,300,220,'Chemical works',1],[2900,160,480,'Bank tower'],[3220,220,260,'Train station']];
  const blds=B.map(([x,w,h,name,toxic],i)=>({i,x,w,h,name,toxic:!!toxic,fd:Math.round(60+h*.35),prog:0,cracked:false,done:false}));
@@ -168,6 +185,29 @@ function newGame(){
  return{v:1,t:DAY*.08,res:{s:90,w:40,n:15,p:5},segs:[],trees:[{x:240,size:2,anim:1}],fungi,deps,blds,pipes,tox,rain:0,won:false,cam:null,elapsed:0};
 }
 
+function newVs(){
+ const r=rng(Math.random()*1e9|0),M=W/2;
+ const half=[[560,150,180,'Laundromat'],[820,120,300,'Apartment block'],[1080,200,140,'Supermarket'],[1380,140,380,'Office tower']],names=['Bakery','Hotel','Cinema','Clock tower'];
+ const B=[...half,[M-130,260,200,'Parking garage'],...half.map(([x,w,h],k)=>[W-x-w,w,h,names[k]]).reverse()];
+ const blds=B.map(([x,w,h,name],i)=>({i,x,w,h,name,toxic:false,fd:Math.round(60+h*.35),prog:0,pp:[0,0],own:-1,cracked:false,done:false}));
+ const inFd=(x,y,m)=>blds.some(b=>x>b.x-m&&x<b.x+b.w+m&&y<SURF+b.fd+m);
+ const left=[{x:190,y:400,t:'w',a:90},{x:330,y:470,t:'n',a:60},{x:120,y:560,t:'w',a:80},{x:420,y:620,t:'p',a:50},{x:260,y:700,t:'n',a:70}];
+ let tries=0;
+ while(left.length<34&&tries++<3000){
+  const x=60+r()*(M-110),y=SURF+50+r()*(H-SURF-90);
+  if(inFd(x,y,26)||left.some(d=>(d.x-x)**2+(d.y-y)**2<75*75))continue;
+  const q=r(),deep=(y-SURF)/(H-SURF);
+  left.push({x:Math.round(x),y:Math.round(y),t:q<.45-deep*.15?'w':q<.77?'n':'p',a:Math.round(40+r()*80)});
+ }
+ const deps=[...left,...left.map(d=>({...d,x:W-d.x}))];
+ deps.forEach(d=>{d.max=d.a;d.r=Math.round(12+Math.sqrt(d.a)*1.7)});
+ const fl=[[300,560,'Amber milkcap'],[960,700,'Ghost bolete'],[1250,1000,'Old man of the woods'],[1580,640,'Velvet shank']],fn=['Earthstar','Turkey tail','Oyster colony','Honey fungus'];
+ const fungi=[...fl,...fl.map(([x,y],k)=>[W-x,y,fn[k]])].map(([x,y,name])=>({x,y,name,conn:false,own:-1,mood:55,reach:90,offer:1,sulk:0}));
+ const pipes=[{x1:640,x2:1320,y:390},{x1:1560,x2:2040,y:520},{x1:W-1320,x2:W-640,y:390}].map(p=>({...p,tapped:false,own:-1,left:320}));
+ const pl=[240,W-240].map(x=>({res:{s:90,w:40,n:15,p:5},segs:[],trees:[{x,size:2,anim:1}],acc:{s:0,w:0,n:0,p:0},rate:{s:0,w:0,n:0,p:0},hp:100,dead:false,skin:'oak'}));
+ return{v:1,vs:1,t:DAY*.08,blds,deps,fungi,pipes,tox:[],rain:0,won:false,winner:-1,elapsed:0,pl};
+}
+
 /* ---------- soil texture ---------- */
 function makeSoil(){
  const c=document.createElement('canvas');c.width=W;c.height=H-SURF;const g=c.getContext('2d'),r=rng(42);
@@ -185,8 +225,10 @@ const stars=(()=>{const r=rng(3);return Array.from({length:120},()=>[r(),r()*.6,
 /* ---------- helpers ---------- */
 function light(){const ph=(S.t%DAY)/DAY;return clamp(Math.sin(ph*Math.PI*2)*1.2+.35,0,1)}
 function season(){return Math.floor(S.t/(DAY*3))%4}
-function flow(k,a){S.res[k]=clamp(S.res[k]+a,0,CAP[k]);acc[k]+=a}
-function toast(msg,cls=''){const d=document.createElement('div');d.className='toast '+cls;d.textContent=msg;$('toasts').prepend(d);const kids=$('toasts').children;while(kids.length>4)kids[kids.length-1].remove();setTimeout(()=>{d.style.opacity=0;setTimeout(()=>d.remove(),700)},4200)}
+function flow(k,a){S.res[k]=clamp(S.res[k]+a,0,CAP[k]);ACC[k]+=a}
+function toast(msg,cls=''){if(VS&&VS.host&&S.me!==VS.me){VS.out.push([msg,cls]);return}showToast(msg,cls)}
+function say(msg,cls=''){showToast(msg,cls);if(VS&&VS.host)VS.out.push([msg,cls])}
+function showToast(msg,cls=''){const d=document.createElement('div');d.className='toast '+cls;d.textContent=msg;$('toasts').prepend(d);const kids=$('toasts').children;while(kids.length>4)kids[kids.length-1].remove();setTimeout(()=>{d.style.opacity=0;setTimeout(()=>d.remove(),700)},4200)}
 function fdBlock(b){return!b.cracked&&!b.done}
 function inTox(x,y){return S.tox.some(t=>t.r>4&&(x-t.x)**2+(y-t.y)**2<t.r*t.r)}
 
@@ -211,6 +253,7 @@ function checkSeg(x1,y1,x2,y2){
 }
 function addSeg(a,x2,y2){
  const c=checkSeg(a.x,a.y,x2,y2);if(!c.ok){toast(c.why,'bad');return}
+ if(VS&&!VS.host)send({a:'seg',f:{x:a.x,y:a.y,gen:a.gen},x2,y2});
  S.res.s-=c.cost;
  S.segs.push({x1:Math.round(a.x),y1:Math.round(a.y),x2:Math.round(x2),y2:Math.round(y2),g:0,len:c.len,gen:a.gen});
 }
@@ -219,83 +262,103 @@ function segDone(s){
   if(f.conn)continue;
   if(dSeg(f.x,f.y,s.x1,s.y1,s.x2,s.y2)[0]<30*30){
    if(f.sulk>0){toast(`${f.name} is still sulking. Try again in ${Math.ceil(f.sulk)}s.`,'bad');continue}
-   f.conn=true;f.mood=Math.max(f.mood,45);toast(`Partnered with ${f.name}. Set your sugar offer.`,'f');sel={k:'f',o:f};renderCard();
+   f.conn=true;f.own=S.me;f.mood=Math.max(f.mood,45);toast(`Partnered with ${f.name}. Set your sugar offer.`,'f');if(!VS||S.me===VS.me){sel={k:'f',o:f};renderCard()}
   }
  }
  for(const p of S.pipes){if(p.tapped)continue;
-  if(dSeg(s.x2,s.y2,p.x1,p.y,p.x2,p.y)[0]<16*16||(s.y1-p.y)*(s.y2-p.y)<0&&Math.min(s.x1,s.x2)<p.x2&&Math.max(s.x1,s.x2)>p.x1){p.tapped=true;toast('A cracked water main. Your roots drink from it now.')}}
+  if(dSeg(s.x2,s.y2,p.x1,p.y,p.x2,p.y)[0]<16*16||(s.y1-p.y)*(s.y2-p.y)<0&&Math.min(s.x1,s.x2)<p.x2&&Math.max(s.x1,s.x2)>p.x1){p.tapped=true;p.own=S.me;toast(VS?'You tapped a water main. It will run dry after a while.':'A cracked water main. Your roots drink from it now.')}}
 }
 function plantAt(x){
+ if(VS&&!VS.host)return send({a:'plant',x});
  for(const b of S.blds)if(!b.done&&x>b.x-10&&x<b.x+b.w+10)return toast(`${b.name} is still standing here. Reclaim it first.`,'bad');
- if(S.trees.some(t=>Math.abs(t.x-x)<55))return toast('Too close to another tree','bad');
+ if((VS?[...S.pl[0].trees,...S.pl[1].trees]:S.trees).some(t=>Math.abs(t.x-x)<55))return toast('Too close to another tree','bad');
  const ok=S.segs.some(s=>{const[tx,ty]=tip(s);return dSeg(x,SURF+10,s.x1,s.y1,tx,ty)[0]<60*60});
  if(!ok)return toast('A sapling needs one of your roots just below it','bad');
  const c={s:50,w:25,n:10,p:0};
  if(S.res.s<c.s||S.res.w<c.w||S.res.n<c.n)return toast('A sapling costs 50 sugar, 25 water and 10 nitrogen','bad');
  S.res.s-=c.s;S.res.w-=c.w;S.res.n-=c.n;
- const t={x:Math.round(x),size:1,anim:0};S.trees.push(t);toast('A sapling takes hold.');sel={k:'t',o:t};renderCard();
+ const t={x:Math.round(x),size:1,anim:0};S.trees.push(t);toast('A sapling takes hold.');if(!VS||S.me===VS.me){sel={k:'t',o:t};renderCard()}
 }
 const growCost=s=>({s:40*s,w:25*s,n:12*s,p:8*s});
 function growTree(t){
+ if(VS&&!VS.host)return send({a:'grow',i:S.trees.indexOf(t)});
  if(t.size>=5)return;const c=growCost(t.size);
  if(Object.keys(c).some(k=>S.res[k]<c[k]))return toast('Not enough stored to grow this tree','bad');
- for(const k in c)S.res[k]-=c[k];t.size++;t.anim=0;toast(`Tree grew to size ${t.size}.`);renderCard();
+ for(const k in c)S.res[k]-=c[k];t.size++;t.anim=0;toast(`Tree grew to size ${t.size}.`);if(!VS||S.me===VS.me)renderCard();
 }
 
 /* ---------- simulation ---------- */
 function update(dt){
  S.t+=dt;S.elapsed+=dt;
- for(const s of S.segs)if(s.g<1){s.g=Math.min(1,s.g+75*dt/s.len);if(s.g>=1)segDone(s)}
- for(const t of S.trees)if(t.anim<1)t.anim=Math.min(1,t.anim+dt*.8);
+ each(()=>{
+  for(const s of S.segs)if(s.g<1){s.g=Math.min(1,s.g+75*dt/s.len);if(s.g>=1&&(!VS||VS.host))segDone(s)}
+  for(const t of S.trees)if(t.anim<1)t.anim=Math.min(1,t.anim+dt*.8);
+ });
+ if(VS&&!VS.host)return;
  slow+=dt;if(slow>=.2){tick(slow);slow=0}
- accT+=dt;if(accT>=2){for(const k in acc){rate[k]=acc[k]/accT;acc[k]=0}accT=0;hud()}
+ accT+=dt;if(accT>=2){each(()=>{for(const k in ACC){RATE[k]=ACC[k]/accT;ACC[k]=0}});accT=0;hud()}
 }
 function tick(d){
- for(const k in SKINS){const k2=SKINS[k];if(k2.test&&!skin.owned.has(k)&&k2.test()){skin.owned.add(k);saveSkins();toast(`New tree skin unlocked: ${k2.name}! Open Skins to use it.`,'f')}}
- const L=light(),se=SEASONS[season()][1];
- // trees
- for(const t of S.trees){flow('s',1.4*t.size*L*se*(S.res.w>0?1:.3)*d);flow('w',-.12*t.size*d)}
- // root upkeep and toxic drain
- let tl=0;for(const s of S.segs){tl+=s.len*s.g;const[x,y]=tip(s);if(s.g>=1&&inTox(x,y))flow('s',-.25*d)}
- flow('s',-tl*.0006*d);
- // absorption
- for(const dp of S.deps){dp.on=0;if(dp.a<=0)continue;let n=0;const rr=(dp.r+3)**2;
-  for(const s of S.segs){const[tx,ty]=tip(s);if(dSeg(dp.x,dp.y,s.x1,s.y1,tx,ty)[0]<rr)n++}
-  if(n){dp.on=1;const take=Math.min(dp.a,.9*Math.pow(n,.7)*d);dp.a-=take;flow(dp.t,take)}}
- // pipes
- for(const p of S.pipes)if(p.tapped)flow('w',1.2*d);
- // rain
- if(S.rain>0){S.rain-=d;flow('w',2.5*d);for(const dp of S.deps)if(dp.t=='w'&&dp.y<SURF+260)dp.a=Math.min(dp.max,dp.a+1.2*d)}
- else if(Math.random()<d/45*(season()==3?.4:1)){S.rain=12;toast('Rain. Shallow water pockets refill.')}
- // fungi
- for(const f of S.fungi){
-  if(!f.conn){if(f.sulk>0)f.sulk-=d;continue}
-  const o=OFFERS[f.offer],pay=o.pay*d;
-  if(S.res.s>=pay){flow('s',-pay);f.mood+=o.mood*d}else{flow('s',-S.res.s);f.mood-=1*d}
-  f.mood=clamp(f.mood,0,100);
-  if(f.mood>65)f.reach=Math.min(250,f.reach+3*d);if(f.mood<30)f.reach=Math.max(70,f.reach-3*d);
-  if(f.mood<=0){f.conn=false;f.sulk=40;f.mood=20;toast(`${f.name} broke off the trade. It will sulk for a while.`,'bad');if(sel&&sel.o===f)renderCard();continue}
-  const eff=o.mult*(.5+f.mood/200);
-  for(const dp of S.deps){if(dp.a<=0)continue;if((dp.x-f.x)**2+(dp.y-f.y)**2<f.reach*f.reach){const take=Math.min(dp.a,(dp.t=='p'?.8:.4)*eff*d);dp.a-=take;flow(dp.t,take)}}
-  for(const t of S.tox)if(t.r>0&&Math.hypot(t.x-f.x,t.y-f.y)<f.reach+t.r){const was=t.r;t.r=Math.max(0,t.r-.35*eff*d);if(was>4&&t.r<=4)toast(`${f.name} broke down a patch of poisoned soil.`,'f')}
- }
- // buildings
- const toxicLeft=S.tox.some(t=>t.r>25);
+ if(!VS)for(const k in SKINS){const k2=SKINS[k];if(k2.test&&!skin.owned.has(k)&&k2.test()){skin.owned.add(k);saveSkins();toast(`New tree skin unlocked: ${k2.name}! Open Skins to use it.`,'f')}}
+ const L=light(),se=SEASONS[season()][1],raining=S.rain>0;
+ for(const dp of S.deps)dp.on=0;
+ each(i=>{
+  const P=VS&&S.pl[i];if(P&&P.dead)return;
+  // trees
+  for(const t of S.trees){flow('s',1.4*t.size*L*se*(S.res.w>0?1:.3)*d);flow('w',-.12*t.size*d)}
+  // root upkeep and toxic drain
+  let tl=0;for(const s of S.segs){tl+=s.len*s.g;const[x,y]=tip(s);if(s.g>=1&&inTox(x,y))flow('s',-.25*d)}
+  flow('s',-tl*.0006*d);
+  // absorption
+  for(const dp of S.deps){if(dp.a<=0)continue;let n=0;const rr=(dp.r+3)**2;
+   for(const s of S.segs){const[tx,ty]=tip(s);if(dSeg(dp.x,dp.y,s.x1,s.y1,tx,ty)[0]<rr)n++}
+   if(n){dp.on=1;const take=Math.min(dp.a,.9*Math.pow(n,.7)*d);dp.a-=take;flow(dp.t,take)}}
+  // pipes (in 1v1 they run dry)
+  for(const p of S.pipes)if(p.tapped&&mine(p)){if(!VS)flow('w',1.2*d);else if(p.left>0){const a=Math.min(p.left,1.2*d);p.left-=a;flow('w',a);if(p.left<=0)say('A water main has run dry.')}}
+  if(raining)flow('w',2.5*d);
+  // fungi
+  for(const f of S.fungi){
+   if(!f.conn||!mine(f))continue;
+   const o=OFFERS[f.offer],pay=o.pay*d;
+   if(S.res.s>=pay){flow('s',-pay);f.mood+=o.mood*d}else{flow('s',-S.res.s);f.mood-=1*d}
+   f.mood=clamp(f.mood,0,100);
+   if(f.mood>65)f.reach=Math.min(250,f.reach+3*d);if(f.mood<30)f.reach=Math.max(70,f.reach-3*d);
+   if(f.mood<=0){f.conn=false;f.own=-1;f.sulk=40;f.mood=20;toast(`${f.name} broke off the trade. It will sulk for a while.`,'bad');if(sel&&sel.o===f)renderCard();continue}
+   const eff=o.mult*(.5+f.mood/200);
+   for(const dp of S.deps){if(dp.a<=0)continue;if((dp.x-f.x)**2+(dp.y-f.y)**2<f.reach*f.reach){const take=Math.min(dp.a,(dp.t=='p'?.8:.4)*eff*d);dp.a-=take;flow(dp.t,take)}}
+   for(const t of S.tox)if(t.r>0&&Math.hypot(t.x-f.x,t.y-f.y)<f.reach+t.r){const was=t.r;t.r=Math.max(0,t.r-.35*eff*d);if(was>4&&t.r<=4)toast(`${f.name} broke down a patch of poisoned soil.`,'f')}
+  }
+  // buildings: this forest's push on each one
+  const toxicLeft=S.tox.some(t=>t.r>25);
+  for(const b of S.blds){if(b.done)continue;
+   const zx=b.x-60,zw=b.w+120,zh=b.fd+60;let rl=0;
+   for(const s of S.segs){const mx=(s.x1+s.x2)/2,my=(s.y1+s.y2)/2;if(mx>zx&&mx<zx+zw&&my<SURF+zh)rl+=s.len*s.g}
+   let tr=0;for(const t of S.trees)if(Math.abs(t.x-(b.x+b.w/2))<b.w/2+110)tr+=t.size;
+   let r=(rl*.0045+tr*.12)*se/(Math.sqrt(b.w*b.h)/55);
+   if(b.toxic&&toxicLeft)r*=.35;
+   if(VS)b.pp[i]=Math.min(100,b.pp[i]+r*d);else b.prog=Math.min(100,b.prog+r*d);
+  }
+  // 1v1: a forest with no water or no sugar starts to wither
+  if(P){const starving=S.res.w<1||S.res.s<1;P.hp=starving?Math.max(0,P.hp-2.5*d):Math.min(100,P.hp+.8*d);
+   if(starving&&!P.warned){P.warned=1;toast(S.res.w<1?'Your forest is out of water and withering! Find more fast.':'Your forest is out of sugar and withering!','bad')}
+   if(!starving)P.warned=0;
+   if(P.hp<=0){P.dead=true;S.winner=1-i;S.won=true;say(`${PNAME[i]}'s forest has withered away.`,'bad')}}
+ });
+ // shared world
+ if(S.rain>0){S.rain-=d;for(const dp of S.deps)if(dp.t=='w'&&dp.y<SURF+260)dp.a=Math.min(dp.max,dp.a+1.2*d)}
+ else if(Math.random()<d/(VS?90:45)*(season()==3?.4:1)){S.rain=12;say('Rain. Shallow water pockets refill.')}
+ for(const f of S.fungi)if(!f.conn&&f.sulk>0)f.sulk-=d;
  for(const b of S.blds){if(b.done)continue;
-  const zx=b.x-60,zw=b.w+120,zh=b.fd+60;let rl=0;
-  for(const s of S.segs){const mx=(s.x1+s.x2)/2,my=(s.y1+s.y2)/2;if(mx>zx&&mx<zx+zw&&my<SURF+zh)rl+=s.len*s.g}
-  let tr=0;for(const t of S.trees)if(Math.abs(t.x-(b.x+b.w/2))<b.w/2+110)tr+=t.size;
-  let r=(rl*.0045+tr*.12)*se/(Math.sqrt(b.w*b.h)/55);
-  if(b.toxic&&toxicLeft)r*=.35;
-  b.prog=Math.min(100,b.prog+r*d);
-  if(!b.cracked&&b.prog>=45){b.cracked=true;toast(`The ${b.name} foundation cracks. Roots can push through now.`)}
-  if(b.prog>=100){b.done=true;toast(`${b.name} is overgrown and reclaimed.`);
+  let who=-1;if(VS){b.prog=Math.max(b.pp[0],b.pp[1]);who=b.pp[0]>=100?0:b.pp[1]>=100?1:-1}
+  if(!b.cracked&&b.prog>=45){b.cracked=true;say(`The ${b.name} foundation cracks. Roots can push through now.`)}
+  if(b.prog>=100){b.done=true;b.own=who;say(VS?`${PNAME[who]} reclaimed the ${b.name}. Its rubble left rich minerals.`:`${b.name} is overgrown and reclaimed.`);
    const r2=rng(b.i*31+7);
    for(let k=0;k<3;k++){const t=['n','p','w'][k],a=90+Math.round(r2()*50);S.deps.push({x:Math.round(b.x+b.w*(.2+.3*k)),y:Math.round(SURF+30+r2()*(b.fd-40)),t,a,max:a,r:Math.round(12+Math.sqrt(a)*1.7)})}
    if(sel&&sel.o===b)renderCard();
-   if(S.blds.every(x=>x.done)&&!S.won){S.won=true;const m=Math.max(1,Math.round(S.elapsed/60));$('winTxt').textContent=`In ${m} minute${m==1?"":"s"} and ${S.trees.length} trees, your forest swallowed all ${S.blds.length} buildings. The streets are soil again.`;$('win').classList.remove('hid')}
+   if(!VS&&S.blds.every(x=>x.done)&&!S.won){S.won=true;const m=Math.max(1,Math.round(S.elapsed/60));$('winTxt').textContent=`In ${m} minute${m==1?"":"s"} and ${S.trees.length} trees, your forest swallowed all ${S.blds.length} buildings. The streets are soil again.`;$('win').classList.remove('hid')}
   }
  }
+ if(VS&&S.winner>=0)showVsEnd();
 }
 
 /* ---------- camera ---------- */
@@ -325,7 +388,10 @@ function draw(){
  ctx.save();ctx.translate(cam.x*.5,0);ctx.fillStyle=lerpC('#1a2140','#9fb6c6',L);
  for(const[x,w,h]of sky)ctx.fillRect(x,SURF-h-10,w,h+10);ctx.restore();
  for(const b of S.blds)drawBld(b,L,T);
- for(const t of S.trees)drawTree(t,se,T);
+ each(i=>{const P=VS&&S.pl[i],sk=P?SKINS[P.skin]||SKINS.oak:undefined;
+  if(P&&P.hp<45)ctx.filter=`saturate(${.3+P.hp/70}) brightness(${.7+P.hp/150})`;
+  for(const t of S.trees)drawTree(t,se,T,ctx,false,sk);ctx.filter='none';
+  if(P&&!P.dead&&S.trees[0]){const t=S.trees[0],h=30+t.size*26+(14+t.size*10)*1.6+14;ctx.font='800 14px "Nunito Sans"';ctx.textAlign='center';ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillText(i===VS.me?'You':'Rival',t.x+1,SURF-h+1);ctx.fillStyle=PCOL[i];ctx.fillText(i===VS.me?'You':'Rival',t.x,SURF-h)}});
  for(const f of S.fungi)if(f.conn)drawShrooms(f);
  if(S.rain>0){ctx.strokeStyle='rgba(190,210,255,.35)';ctx.lineWidth=1.2;ctx.beginPath();const r=rng(Math.floor(T*12));const x0=cam.x,w=vw/cam.z;for(let i=0;i<220;i++){const x=x0+r()*w,y=cam.y+r()*(SURF-cam.y);ctx.moveTo(x,y);ctx.lineTo(x-4,y+14)}ctx.stroke()}
  if(L<1){ctx.fillStyle=`rgba(8,12,38,${(1-L)*.42})`;ctx.fillRect(0,-400,W,SURF+400)}
@@ -343,7 +409,7 @@ function draw(){
  for(const b of S.blds)drawFd(b);
  for(const p of S.pipes)pipeLabel(p);
  for(const f of S.fungi)drawFungus(f,T,L);
- drawRoots(L,T);
+ each(i=>drawRoots(L,T,VS?ROOTC[i]:'#e7cf9f'));
  if(drag&&drag.k=='grow'&&drag.to)drawPreview();
  if(hover&&hover.k=='plant'){const ok=hover.ok;ctx.strokeStyle=ok?'#bff58a':'#e0705a';ctx.lineWidth=2;ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(hover.x,SURF-50);ctx.lineTo(hover.x,SURF+8);ctx.stroke();ctx.setLineDash([]);ctx.beginPath();ctx.arc(hover.x,SURF-56,7,0,7);ctx.stroke()}
 }
@@ -395,7 +461,7 @@ function drawPipe(p){
 }
 function pipeLabel(p){
  let x=p.x1+6;for(const b of S.blds)if(fdBlock(b)&&x+90>b.x&&x<b.x+b.w&&p.y<SURF+b.fd)x=b.x+b.w+6;
- ctx.fillStyle=p.tapped?'#7cc4ff':'rgba(235,225,205,.85)';ctx.font='700 11px "Nunito Sans"';ctx.textAlign='left';ctx.fillText(p.tapped?'Water main, tapped':'Old water main',x,p.y-10);
+ ctx.fillStyle=p.tapped?'#7cc4ff':'rgba(235,225,205,.85)';ctx.font='700 11px "Nunito Sans"';ctx.textAlign='left';ctx.fillText(VS&&p.left<=0?'Water main, dry':p.tapped?(VS?(p.own===VS.me?'Water main, yours':'Water main, rival\'s'):'Water main, tapped'):'Old water main',x,p.y-10);
 }
 function drawDep(d,T){
  if(d.a<=.5){ctx.fillStyle='rgba(0,0,0,.15)';ctx.beginPath();ctx.arc(d.x,d.y,d.r*.6,0,7);ctx.fill();return}
@@ -419,8 +485,7 @@ function drawFungus(f,T,L){
  if(sel&&sel.o===f){ctx.strokeStyle='#f2c14e';ctx.lineWidth=2;ctx.beginPath();ctx.arc(f.x,f.y,28,0,7);ctx.stroke()}
 }
 function drawShrooms(f){for(let i=0;i<3;i++){const x=f.x-14+i*14,h=8+i%2*5;ctx.fillStyle='#e9dfc8';ctx.fillRect(x-1.5,SURF-h,3,h);ctx.fillStyle=['#c8763a','#d9a441','#b8613a'][i];ctx.beginPath();ctx.ellipse(x,SURF-h,7,4.5,0,Math.PI,0);ctx.fill()}}
-function drawTree(t,se,T,g=ctx,preview=false){
- const sk=SKINS[skin.cur]||SKINS.oak;
+function drawTree(t,se,T,g=ctx,preview=false,sk=SKINS[skin.cur]||SKINS.oak){
  const s=t.size*(.6+.4*t.anim),h=30+s*26,cr=14+s*10,sw=preview?0:Math.sin(T*1.1+t.x)*s*.8,x=t.x;
  const bare=se==3&&!sk.ever;
  g.strokeStyle=sk.trunk;g.lineWidth=3+s*2;g.beginPath();g.moveTo(x,SURF);g.quadraticCurveTo(x+sw*.3,SURF-h/2,x+sw,SURF-h);g.stroke();
@@ -440,12 +505,12 @@ function drawTree(t,se,T,g=ctx,preview=false){
  g.shadowBlur=0;g.globalAlpha=1;
  if(!preview&&sel&&sel.o===t){g.strokeStyle='#f2c14e';g.lineWidth=2;g.beginPath();g.arc(x+sw,SURF-h-cr*.3,cr+8,0,7);g.stroke()}
 }
-function drawRoots(L,T){
+function drawRoots(L,T,rc){
  ctx.lineCap='round';
  if(L<.7){ctx.strokeStyle=`rgba(255,240,190,${(.7-L)*.25})`;for(const s of S.segs){const[x,y]=tip(s);ctx.lineWidth=Math.max(2,9-s.gen*.7)+6;ctx.beginPath();ctx.moveTo(s.x1,s.y1);ctx.lineTo(x,y);ctx.stroke()}}
  for(const s of S.segs){const[x,y]=tip(s),w=Math.max(1.6,7-s.gen*.7);
   ctx.strokeStyle='#5a3b22';ctx.lineWidth=w+2;ctx.beginPath();ctx.moveTo(s.x1,s.y1);ctx.lineTo(x,y);ctx.stroke();
-  ctx.strokeStyle='#e7cf9f';ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(s.x1,s.y1);ctx.lineTo(x,y);ctx.stroke();
+  ctx.strokeStyle=rc;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(s.x1,s.y1);ctx.lineTo(x,y);ctx.stroke();
   if(s.g<1){ctx.fillStyle='#fff6d8';ctx.beginPath();ctx.arc(x,y,w*.8+Math.sin(T*10)*.6,0,7);ctx.fill()}}
  for(const t of S.trees){ctx.fillStyle='#5a3b22';ctx.beginPath();ctx.arc(t.x,SURF+4,4+t.size,0,7);ctx.fill()}
 }
@@ -459,20 +524,21 @@ function drawPreview(){
 
 /* ---------- HUD ---------- */
 function hud(){
- $('res').innerHTML=RES.map(([k,n,c])=>{const r=rate[k],v=Math.floor(S.res[k]);return`<span class="chip${v<5?' low':''}" title="${n}"><i style="background:${c}"></i>${n} ${v}<small>${r>=0?'+':''}${r.toFixed(1)}/s</small></span>`}).join('');
+ $('res').innerHTML=RES.map(([k,n,c])=>{const r=RATE[k],v=Math.floor(S.res[k]);return`<span class="chip${v<5?' low':''}" title="${n}"><i style="background:${c}"></i>${n} ${v}<small>${r>=0?'+':''}${r.toFixed(1)}/s</small></span>`}).join('');
  const y=Math.floor(S.t/(DAY*12))+1,L=light();
  $('clock').textContent=`Year ${y} · ${SEASONS[season()][0]} · ${L>.05?'Day':'Night'}${S.rain>0?' · Rain':''}`;
+ if(VS){const me=S.pl[VS.me],op=S.pl[1-VS.me],hb=(n,P)=>`<span class="hp" title="${n=='You'?'Your':'Your rival\'s'} forest health" style="--c:${P.hp<35?'#e0705a':PCOL[S.pl.indexOf(P)]}">${n} <i><u style="width:${P.hp}%"></u></i></span>`;$('goal').innerHTML=hb('You',me)+hb('Rival',op);return}
  $('goal').innerHTML=`Reclaimed <b>${S.blds.filter(b=>b.done).length}/${S.blds.length}</b> buildings`;
 }
 function renderCard(){
  const c=$('card');if(!sel){c.style.display='none';return}
  c.style.display='block';const o=sel.o;let h='<button class="x" data-a="close" aria-label="Close">✕</button>';
  if(sel.k=='f'){
-  const st=o.conn?'Trading with you':o.sulk>0?`Sulking for ${Math.ceil(o.sulk)}s`:'Not connected';
+  const st=o.conn&&VS&&o.own!==VS.me?'Trading with your rival':o.conn?'Trading with you':o.sulk>0?`Sulking for ${Math.ceil(o.sulk)}s`:'Not connected';
   h+=`<h3>${o.name}</h3><p>${st}. ${o.conn?'It mines minerals within its reach and passes them along, mostly phosphorus.':'Grow a root to within touching distance of its core to start trading.'}</p>`;
   h+=`<div class="kv"><span>Mood</span><b>${Math.round(o.mood)}</b></div><div class="bar"><span style="width:${o.mood}%;background:${o.mood<30?'#e0705a':'#9ff3e6'}"></span></div>`;
   h+=`<div class="kv"><span>Reach</span><b>${Math.round(o.reach)} cm</b></div>`;
-  if(o.conn){h+='<p>Sugar offer</p><div class="row">'+OFFERS.map((x,i)=>`<button data-a="offer" data-i="${i}" class="${o.offer==i?'on':''}">${x.k}<br><small>${x.pay}/s</small></button>`).join('')+'</div>';
+  if(o.conn&&mine(o)){h+='<p>Sugar offer</p><div class="row">'+OFFERS.map((x,i)=>`<button data-a="offer" data-i="${i}" class="${o.offer==i?'on':''}">${x.k}<br><small>${x.pay}/s</small></button>`).join('')+'</div>';
    h+='<p>Generous partners reach further. Stingy ones get grumpy and eventually leave.</p>'}
  }else if(sel.k=='t'){
   const L=light(),se=SEASONS[season()][1];
@@ -480,7 +546,7 @@ function renderCard(){
   if(o.size<5){const g=growCost(o.size);h+=`<div class="row"><button data-a="grow" class="gold">Grow: ${g.s} sugar, ${g.w} water, ${g.n} N, ${g.p} P</button></div>`}else h+='<p>Fully grown.</p>';
   h+='<p>Trees beside a building speed up its reclamation.</p>';
  }else if(sel.k=='b'){
-  h+=`<h3>${o.name}</h3><div class="kv"><span>Reclaimed</span><b>${Math.floor(o.prog)}%</b></div><div class="bar"><span style="width:${o.prog}%"></span></div>`;
+  h+=`<h3>${o.name}</h3>`+(VS?(o.done?`<div class="kv"><span>Reclaimed by</span><b>${o.own===VS.me?'You':'Your rival'}</b></div>`:`<div class="kv"><span>You</span><b>${Math.floor(o.pp[VS.me])}%</b></div><div class="bar"><span style="width:${o.pp[VS.me]}%"></span></div><div class="kv"><span>Rival</span><b>${Math.floor(o.pp[1-VS.me])}%</b></div><div class="bar"><span style="width:${o.pp[1-VS.me]}%;background:#c9a0ff"></span></div>`):`<div class="kv"><span>Reclaimed</span><b>${Math.floor(o.prog)}%</b></div><div class="bar"><span style="width:${o.prog}%"></span></div>`);
   h+=o.done?'<p>Overgrown. The rubble left rich minerals in the soil, and you can plant trees here now.</p>':`<p>${o.cracked?'Its foundation has cracked, so roots can grow through.':'Crowd roots around its concrete foundation and plant trees beside it. At 45% the concrete cracks.'}</p>${o.toxic&&S.tox.some(t=>t.r>25)?'<p style="color:#e6b4ff">Poisoned soil slows this one down. A partnered fungus nearby can clean it.</p>':''}`;
  }
  c.innerHTML=h;
@@ -489,7 +555,7 @@ $('card').addEventListener('pointerdown',()=>cardDown=true);
 addEventListener('pointerup',()=>setTimeout(()=>cardDown=false,0));
 $('card').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
  if(a=='close'){sel=null;renderCard()}
- if(a=='offer'){sel.o.offer=+b.dataset.i;renderCard()}
+ if(a=='offer'){sel.o.offer=+b.dataset.i;if(VS&&!VS.host)send({a:'offer',i:S.fungi.indexOf(sel.o),o:+b.dataset.i});renderCard()}
  if(a=='grow')growTree(sel.o);
 });
 function setTool(t){tool=t;$('tRoot').classList.toggle('on',t=='root');$('tPlant').classList.toggle('on',t=='plant');hover=null}
@@ -497,6 +563,81 @@ $('tRoot').onclick=()=>setTool('root');$('tPlant').onclick=()=>setTool('plant');
 $('zIn').onclick=()=>zoomAt(1.2,vw/2,vh/2);$('zOut').onclick=()=>zoomAt(1/1.2,vw/2,vh/2);
 $('pause').onclick=()=>{paused=!paused;$('pause').firstChild.textContent=paused?'Resume':'Pause'};
 $('help').onclick=()=>{$('go').textContent='Back to the forest';$('fresh').classList.remove('hid');$('intro').classList.remove('hid')};
+
+/* ---------- 1v1 online (PeerJS: the host runs the game, the guest sends moves and gets the world 4 times a second) ---------- */
+const PEER_PREFIX='greekolives-tree-';let peer=null;
+function peerOpts(){const q=new URLSearchParams(location.search);return q.get('peerhost')?{host:q.get('peerhost'),port:+q.get('peerport')||9000,path:q.get('peerpath')||'/',secure:false}:{}}
+function loadPeer(){return window.Peer?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='peerjs.min.js';sc.onload=ok;sc.onerror=no;document.head.append(sc)})}
+function lobbyMsg(t){$('lobbyMsg').textContent=t}
+function netErr(e){const t=e&&e.type;return t=='peer-unavailable'?'No game found with that code. Check it and try again.':t=='unavailable-id'?'That code is taken. Press Create a game again.':t=='browser-incompatible'?'This browser cannot play online.':['network','server-error','socket-error','socket-closed'].includes(t)?'Could not reach the online server. Your network might block it.':'Something went wrong ('+(t||'unknown')+'). Try again.'}
+function send(m){if(VS&&VS.conn&&VS.conn.open)VS.conn.send(JSON.stringify(m))}
+const rnd=(k,v)=>typeof v=='number'&&!Number.isInteger(v)?Math.round(v*100)/100:v;
+function sendState(){if(!VS.conn.open)return;
+ const{t,rain,elapsed,blds,deps,fungi,pipes,winner,won,pl}=S;
+ VS.conn.send(JSON.stringify({k:'s',S:{t,rain,elapsed,blds,deps,fungi,pipes,winner,won,pl:pl.map(P=>({res:P.res,segs:P.segs,trees:P.trees,rate:P.rate,hp:P.hp,dead:P.dead,skin:P.skin}))},toasts:VS.out},rnd));VS.out=[];
+}
+function hostData(d){let m;try{m=JSON.parse(d)}catch(e){return}
+ VS&&(VS.rx=performance.now());if(m.a=='ping')return;
+ if(m.a=='hi'){if(SKINS[m.skin])S.pl[1].skin=m.skin;return}
+ if(S.winner>=0)return;
+ use(1);
+ if(m.a=='seg'&&m.f){const a=nearestRoot(+m.f.x,+m.f.y,8);if(a)addSeg(a,+m.x2,+m.y2)}
+ if(m.a=='plant')plantAt(+m.x);
+ if(m.a=='grow'){const t=S.trees[m.i];if(t)growTree(t)}
+ if(m.a=='offer'){const f=S.fungi[m.i];if(f&&f.own===1)f.offer=clamp(m.o|0,0,2)}
+ use(VS.me);
+}
+function guestData(d,c){let m;try{m=JSON.parse(d)}catch(e){return}
+ if(m.k!='s')return;
+ const first=!VS;if(VS)VS.rx=performance.now();
+ if(first){VS={host:false,me:1,conn:c,out:[]};S={v:1,vs:1,tox:[],...m.S};sel=null}
+ else{let si=null;if(sel){const arr=sel.k=='t'?S.trees:sel.k=='f'?S.fungi:S.blds;si={k:sel.k,i:arr.indexOf(sel.o)}}
+  Object.assign(S,m.S);if(si){const o=(si.k=='t'?S.pl[1].trees:si.k=='f'?S.fungi:S.blds)[si.i];sel=o?{k:si.k,o}:null}}
+ for(const P of S.pl)P.acc={s:0,w:0,n:0,p:0};
+ use(1);
+ if(first)enterMatch();
+ for(const[t,c2]of m.toasts||[])showToast(t,c2);
+ hud();if(S.winner>=0)showVsEnd();
+}
+if(new URLSearchParams(location.search).has('debug'))window.__S=()=>S;
+function enterMatch(){
+ VS.rx=performance.now();
+ $('lobby').classList.add('hid');$('intro').classList.add('hid');$('win').classList.add('hid');
+ running=true;paused=false;$('pause').disabled=true;$('fresh').classList.add('hid');$('vsBtn').classList.add('hid');$('go').textContent='Back to the forest';
+ cam.z=vw<640?.75:1;cam.x=S.trees[0].x-vw/2/cam.z;cam.y=SURF-vh*.5/cam.z;clampCam();
+ hud();showToast(`You are ${PNAME[VS.me]}. Drain your rival's water before they drain yours!`,'f');
+}
+function showVsEnd(){if(VS.ended)return;VS.ended=1;
+ const win=S.winner===VS.me;$('winH').textContent=win?'You win!':'Your forest withered';
+ $('winTxt').textContent=win?"Your rival's forest ran dry and withered away. The city is yours.":'Your rival drained your sources and your forest withered away.';
+ $('keep').classList.add('hid');$('again').textContent='Back to solo';$('win').classList.remove('hid');
+}
+function lost(){if(!VS||VS.ended)return;VS.ended=1;running=false;
+ $('winH').textContent='Match over';$('winTxt').textContent='Your rival left the game.';$('keep').classList.add('hid');$('again').textContent='Back to solo';$('win').classList.remove('hid');
+}
+$('vsBtn').onclick=()=>{$('intro').classList.add('hid');$('lobby').classList.remove('hid');lobbyMsg('');$('codeShow').textContent=''};
+$('lobbyBack').onclick=()=>{if(peer&&!VS){peer.destroy();peer=null}$('lobby').classList.add('hid');$('intro').classList.remove('hid')};
+$('hostBtn').onclick=async()=>{
+ lobbyMsg('Connecting…');$('codeShow').textContent='';
+ try{await loadPeer()}catch(e){return lobbyMsg('Could not load online play. Check your connection.')}
+ const code=Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random()*31|0]).join('');
+ if(peer)peer.destroy();peer=new Peer(PEER_PREFIX+code,peerOpts());
+ peer.on('open',()=>{$('codeShow').textContent=code;lobbyMsg('Send this code to your rival. Waiting for them to join…')});
+ peer.on('connection',c=>{if(VS){c.close();return}
+  c.on('open',()=>{S=newGame(true);S.pl[0].skin=skin.cur;VS={host:true,me:0,conn:c,out:[]};use(0);sel=null;renderCard();enterMatch();sendState()});
+  c.on('data',hostData);c.on('close',lost)});
+ peer.on('error',e=>{if(!VS)lobbyMsg(netErr(e))});
+};
+$('joinForm').onsubmit=async e=>{e.preventDefault();
+ const code=$('joinIn').value.trim().toUpperCase();if(code.length<5)return lobbyMsg('Type the 5-letter code your rival sees.');
+ lobbyMsg('Connecting…');$('codeShow').textContent='';
+ try{await loadPeer()}catch(e){return lobbyMsg('Could not load online play. Check your connection.')}
+ if(peer)peer.destroy();peer=new Peer(peerOpts());
+ peer.on('open',()=>{const c=peer.connect(PEER_PREFIX+code,{reliable:true});
+  c.on('open',()=>{c.send(JSON.stringify({a:'hi',skin:skin.cur}));lobbyMsg('Joined! Starting…')});
+  c.on('data',d=>guestData(d,c));c.on('close',lost)});
+ peer.on('error',e=>{if(!VS)lobbyMsg(netErr(e))});
+};
 
 /* ---------- skins menu ---------- */
 function renderSkins(){
@@ -631,24 +772,26 @@ addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 /* ---------- loop, save ---------- */
 function resize(){dpr=Math.min(2,devicePixelRatio||1);vw=innerWidth;vh=innerHeight;cv.width=vw*dpr;cv.height=vh*dpr;clampCam()}
 addEventListener('resize',resize);
-let last=performance.now(),cardT=0,saveT=0,running=false;
+let last=performance.now(),cardT=0,saveT=0,running=false,netT=0;
 function frame(now){
  const dt=Math.min(.1,(now-last)/1000);last=now;
  const k=(keys.has('a')||keys.has('arrowleft')?-1:0)+(keys.has('d')||keys.has('arrowright')?1:0),j=(keys.has('w')||keys.has('arrowup')?-1:0)+(keys.has('s')||keys.has('arrowdown')?1:0);
  if(k||j){cam.x+=k*600*dt/cam.z;cam.y+=j*600*dt/cam.z;clampCam()}
- if(running&&!paused)update(dt);
+ if(running&&(!paused||VS))update(dt);
+ if(VS&&running&&!VS.ended){netT+=dt;if(netT>=(VS.host?.25:1)){netT=0;VS.host?sendState():send({a:'ping'})}if(performance.now()-VS.rx>15000)lost()}
  draw();
  cardT+=dt;if(cardT>.5&&sel&&!cardDown){cardT=0;renderCard()}
  saveT+=dt;if(saveT>5){saveT=0;save()}
  requestAnimationFrame(frame);
 }
-function save(){S.cam={x:cam.x,y:cam.y,z:cam.z};try{localStorage.setItem('treesimulator-v1',JSON.stringify(S))}catch(e){}}
+function save(){if(VS)return;S.cam={x:cam.x,y:cam.y,z:cam.z};try{localStorage.setItem('treesimulator-v1',JSON.stringify(S))}catch(e){}}
 function load(d){
  if(d&&d.S&&d.S.v==1)return d.S;
  try{const j=JSON.parse(localStorage.getItem('treesimulator-v1'));if(j&&j.v==1)return j}catch(e){}
  return null;
 }
 function begin(fresh){
+ if(VS){$('intro').classList.add('hid');return}
  if(fresh){S=newGame();sel=null;renderCard();resetCam()}
  $('intro').classList.add('hid');running=true;hud();
 }
@@ -656,7 +799,7 @@ function resetCam(){cam.z=vw<640?.75:1;cam.x=0;cam.y=SURF-vh*.5/cam.z;clampCam()
 $('go').onclick=()=>begin(false);
 $('fresh').onclick=()=>begin(true);
 $('keep').onclick=()=>$('win').classList.add('hid');
-$('again').onclick=()=>{$('win').classList.add('hid');begin(true)};
+$('again').onclick=()=>{if(VS)return location.reload();$('win').classList.add('hid');begin(true)};
 function start(d){
  soilImg=makeSoil();resize();
  const saved=load(d);S=saved||newGame();
