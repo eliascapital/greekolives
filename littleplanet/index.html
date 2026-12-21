@@ -71,6 +71,18 @@ h1 span{font:800 13px "Nunito Sans";color:var(--dim);letter-spacing:0}
 #modal .big{font-size:64px;line-height:1.2}
 #modal .row{display:flex;gap:8px;justify-content:center;margin-top:14px;flex-wrap:wrap}
 #modal .gold{background:var(--gold);color:#2a1d05;border-color:var(--gold)}
+#modal .card.wide{max-width:560px;max-height:calc(100vh - 32px);overflow-y:auto}
+#skinGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}
+.skin{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;background:rgba(0,0,0,.25);border-radius:12px;min-height:130px;font-size:12px;line-height:1.2}
+.skin canvas{width:60px;height:70px}
+.skin b{font-size:13px}
+.skin small{color:var(--dim);font-size:11px}
+.skin.on{outline:2px solid var(--acc);background:rgba(143,240,255,.1)}
+.skin.locked canvas{filter:brightness(0) opacity(.45)}
+#codeRow{display:flex;gap:6px;margin-top:14px}
+#codeIn{flex:1;font:14px "Nunito Sans";color:var(--ink);background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:10px;padding:8px 10px;outline:none;text-transform:uppercase;letter-spacing:2px}
+#codeIn:focus{border-color:var(--acc)}
+#codeMsg{min-height:20px;font-size:13px;margin-top:6px;color:var(--dim)}
 @media (max-width:820px){
   #app{grid-template-columns:1fr;grid-template-rows:44% 56%}
   #panel{border-left:0;border-top:3px solid #05050f}
@@ -92,10 +104,11 @@ h1 span{font:800 13px "Nunito Sans";color:var(--dim);letter-spacing:0}
     <div id="hud">
       <div class="chip" id="dust">✨ 0 <small>stardust</small></div>
       <div class="sp"></div>
+      <button id="skinsBtn" title="Skins and codes (K)">👕 Skins</button>
       <button id="music" title="Music (M)" aria-label="Music">♪ On</button>
       <button id="sound" title="Sound effects" aria-label="Sound effects">🔊</button>
     </div>
-    <div id="help">A/D or ←/→ to run · W or Space to jump · catch the falling stars</div>
+    <div id="help">A/D or ←/→ to run · W or Space to jump · catch the falling stars · K for skins</div>
     <div id="pad"><div><button id="bl" aria-label="Run left">◀</button><button id="br" aria-label="Run right">▶</button></div><div><button id="bj" aria-label="Jump">⤒</button></div></div>
   </section>
   <section id="panel">
@@ -216,7 +229,7 @@ const TOTAL=E.length;
 
 /* ============ STATE ============ */
 const KEY='littleplanet-v1';
-function fresh(){return{v:1,found:BASE.slice(),order:BASE.slice(),dust:0,hints:0,ang:0,last:Date.now(),seen:[],stars:0}}
+function fresh(){return{v:1,found:BASE.slice(),order:BASE.slice(),dust:0,hints:0,ang:0,last:Date.now(),seen:[],stars:0,skin:'classic',owned:['classic'],codes:[]}}
 let S=fresh();
 try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.v==1){S=Object.assign(fresh(),j);S.found=S.found.filter(id=>EL[id])}}catch(e){}
 let has=new Set(S.found);
@@ -271,7 +284,7 @@ $('music').onclick=()=>Music.toggle();
 
 /* ============ TOASTS / MODAL ============ */
 function toast(html,ms){const t=document.createElement('div');t.className='toast';t.innerHTML=html;$('toasts').appendChild(t);setTimeout(()=>t.remove(),ms||3000);while($('toasts').children.length>3)$('toasts').firstChild.remove()}
-function modal(html,buttons){$('modalCard').innerHTML=html+'<div class="row"></div>';const row=$('modalCard').querySelector('.row');buttons.forEach(([label,cls,fn])=>{const b=document.createElement('button');b.textContent=label;if(cls)b.className=cls;b.onclick=()=>{$('modal').style.display='none';fn&&fn()};row.appendChild(b)});$('modal').style.display='flex';row.lastChild.focus()}
+function modal(html,buttons){$('modalCard').className='card';$('modalCard').innerHTML=html+'<div class="row"></div>';const row=$('modalCard').querySelector('.row');buttons.forEach(([label,cls,fn])=>{const b=document.createElement('button');b.textContent=label;if(cls)b.className=cls;b.onclick=()=>{$('modal').style.display='none';fn&&fn()};row.appendChild(b)});$('modal').style.display='flex';row.lastChild.focus()}
 
 /* ============ MIXING PANEL ============ */
 let pick=[null,null],glowId=null,resultTimer=0;
@@ -327,7 +340,7 @@ function discover(id){
   if(glowId&&hintTarget===id){glowId=null;hintTarget=null}
   const e=EL[id];SFX.found();
   $('msg').innerHTML=`New: <b>${e.em} ${e.name}</b>! ${e.line}`;
-  Planet.onDiscover(id);
+  Planet.onDiscover(id);checkNewSkins();
   save();drawGrid();updateTools();
   if(S.found.length===TOTAL)setTimeout(()=>modal(`<div class="big">🌍</div><h3>YOU MADE A WHOLE WORLD!</h3><p>You discovered all ${TOTAL} things. Your little planet is full of life.</p>`,[['Yay!','gold',null]]),1200);
 }
@@ -431,6 +444,7 @@ addEventListener('keydown',e=>{
   if(['arrowleft','arrowright','arrowup',' '].includes(k))e.preventDefault();
   if((k==='w'||k==='arrowup'||k===' ')&&!e.repeat)jump();
   if(k==='m'&&!e.repeat)Music.toggle();
+  if(k==='k'&&!e.repeat)openSkins();
 });
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
@@ -568,28 +582,131 @@ function flash(a,top,R){cx.save();cx.rotate(a);cx.strokeStyle='#fff6a0';cx.lineW
 function drawAstronaut(a,r,t){
   const[x,y]=pt(a,r);cx.save();cx.translate(x,y);cx.rotate(a);cx.scale(P.face,1);
   const step=P.h>0?0:Math.sin(P.walk*2)*(Math.abs(P.vx)>10?1:0);
-  // legs
-  cx.fillStyle='#d8dcef';cx.fillRect(-6+step*2,-10,5,10);cx.fillRect(1-step*2,-10,5,10);
-  // pack
-  cx.fillStyle='#9aa0c8';cx.fillRect(-11,-26,6,14);
-  // body
-  cx.fillStyle='#eef0ff';cx.beginPath();cx.roundRect(-7,-27,14,19,4);cx.fill();
-  cx.fillStyle='#ff5d6c';cx.fillRect(-3,-22,6,3);
-  // head
-  cx.fillStyle='#eef0ff';cx.beginPath();cx.arc(0,-34,9,0,TAU);cx.fill();
-  cx.fillStyle='#2a2f60';cx.beginPath();cx.roundRect(-2,-38,10,7,3);cx.fill();
-  cx.fillStyle='rgba(143,240,255,.8)';cx.fillRect(3,-37,3,2);
-  // antenna
-  cx.strokeStyle='#ccc';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(-4,-42);cx.lineTo(-6,-48);cx.stroke();cx.fillStyle=Math.sin(t*.006)>0?'#ff5d6c':'#7a2a33';cx.beginPath();cx.arc(-6,-49,2,0,TAU);cx.fill();
-  if(P.h>0){cx.fillStyle='rgba(255,180,60,.8)';cx.beginPath();cx.moveTo(-11,-12);cx.lineTo(-8,-2-Math.random()*6);cx.lineTo(-5,-12);cx.fill()}
+  drawSuit(cx,SKIN[S.skin]||SKIN.classic,t,step,P.h>0);
   cx.restore();
 }
+
+/* ============ SKINS ============ */
+// how: free | found:<element id> | count:<n discovered> | cost:<stardust> | code
+const SKINS=[
+ {id:'classic', name:'Classic',      how:'free',            suit:'#eef0ff',leg:'#d8dcef',pack:'#9aa0c8',trim:'#ff5d6c',visor:'#2a2f60'},
+ {id:'mars',    name:'Mars',         how:'count:15',        suit:'#e0603e',leg:'#b84a2e',pack:'#7a2f1c',trim:'#ffd25e',visor:'#2a1410'},
+ {id:'ocean',   name:'Deep Sea',     how:'found:whale',     suit:'#3f86c6',leg:'#2f6aa0',pack:'#1f4a78',trim:'#8ff0ff',visor:'#0b2040'},
+ {id:'jungle',  name:'Jungle',       how:'found:forest',    suit:'#4f9a45',leg:'#3d7a35',pack:'#6b4a2b',trim:'#ffe45e',visor:'#163014'},
+ {id:'lava',    name:'Lava',         how:'found:volcano',   suit:'#3a2a2a',leg:'#2a1e1e',pack:'#5a4048',trim:'#ff6a2a',visor:'#ff8a3d',glow:'#ff6a2a'},
+ {id:'robot',   name:'Robot',        how:'found:robot',     suit:'#a8b0c4',leg:'#7d8598',pack:'#5d6478',trim:'#8ff0ff',visor:'#111',eyes:true},
+ {id:'alien',   name:'Alien',        how:'found:alien',     suit:'#7be08f',leg:'#5cc070',pack:'#3e9a55',trim:'#d68cff',visor:'#1a3a20',face:'#9cf0a8'},
+ {id:'gold',    name:'Gold',         how:'cost:600',        suit:'#ffd25e',leg:'#e8b43a',pack:'#c08a1a',trim:'#fff6c8',visor:'#4a3000',shine:true},
+ {id:'rainbow', name:'Rainbow',      how:'cost:2000',       suit:'rainbow',leg:'#d8dcef',pack:'#9aa0c8',trim:'#fff',visor:'#2a2f60'},
+ {id:'galaxy',  name:'Galaxy',       how:'count:79',        suit:'#3a1f6e',leg:'#2a1650',pack:'#1a0f3a',trim:'#ff8ad8',visor:'#05050f',sparkle:true},
+ {id:'olive',   name:'Kalamata',     how:'code',            suit:'#4b2a4a',leg:'#3a1d3c',pack:'#6f8f2e',trim:'#9bb54a',visor:'#1c0c1e',leaf:true},
+ {id:'skull',   name:'Skeleton',     how:'code',            suit:'#1b1b22',leg:'#1b1b22',pack:'#2a2a33',trim:'#eee',visor:'#000',skull:true},
+ {id:'snow',    name:'Snowman',      how:'code',            suit:'#ffffff',leg:'#e8f0ff',pack:'#c8d8f0',trim:'#ff7a2e',visor:'#1a1a2a',hat:true},
+];
+const SKIN={};SKINS.forEach(k=>SKIN[k.id]=k);
+// secret codes (typed in the Skins window, any capitals)
+const CODES={
+  OLIVE:{skin:'olive',msg:'You unlocked the <b>Kalamata</b> skin! 🫒'},
+  SKULLRUN:{skin:'skull',msg:'You unlocked the <b>Skeleton</b> skin! 💀'},
+  SNOWBALL:{skin:'snow',msg:'You unlocked the <b>Snowman</b> skin! ⛄'},
+  STARDUST:{dust:250,msg:'You got <b>✨ 250 stardust</b>!'},
+};
+function skinUnlocked(k){
+  if(S.owned.includes(k.id))return true;
+  const [type,arg]=k.how.split(':');
+  if(type==='free')return true;
+  if(type==='found')return has.has(arg);
+  if(type==='count')return S.found.length>=+arg;
+  return false;
+}
+function skinHow(k){
+  const [type,arg]=k.how.split(':');
+  if(type==='found')return`Discover ${EL[arg].name}`;
+  if(type==='count')return+arg>=TOTAL?'Discover everything':`Discover ${arg} things`;
+  if(type==='cost')return`✨ ${fmt(+arg)}`;
+  if(type==='code')return'Secret code';
+  return'';
+}
+function drawSuit(c,k,t,step,jet){
+  const suit=k.suit==='rainbow'?`hsl(${(t*.08)%360},85%,65%)`:k.suit;
+  if(k.glow){c.shadowColor=k.glow;c.shadowBlur=8}
+  c.fillStyle=k.leg;c.fillRect(-6+step*2,-10,5,10);c.fillRect(1-step*2,-10,5,10);
+  c.fillStyle=k.pack;c.fillRect(-11,-26,6,14);
+  c.fillStyle=suit;c.beginPath();c.roundRect(-7,-27,14,19,4);c.fill();
+  c.shadowBlur=0;
+  c.fillStyle=k.trim;
+  if(k.skull){c.fillRect(-5,-24,10,1.5);c.fillRect(-5,-20,10,1.5);c.fillRect(-5,-16,10,1.5);c.fillRect(-.75,-26,1.5,14)}
+  else c.fillRect(-3,-22,6,3);
+  // head
+  c.fillStyle=k.skull?'#f2f2ea':suit;c.beginPath();c.arc(0,-34,9,0,TAU);c.fill();
+  if(k.skull){c.fillStyle='#111';c.beginPath();c.arc(-1,-35,2.4,0,TAU);c.arc(5,-35,2.4,0,TAU);c.fill();c.fillRect(1,-30,1,2);c.fillRect(3,-30,1,2)}
+  else{
+    c.fillStyle=k.face||k.visor;c.beginPath();c.roundRect(-2,-38,10,7,3);c.fill();
+    if(k.face){c.fillStyle='#111';c.beginPath();c.ellipse(1.5,-35,1.6,2.4,.3,0,TAU);c.ellipse(5.5,-35,1.6,2.4,-.3,0,TAU);c.fill()}
+    else if(k.eyes){c.fillStyle=k.trim;c.fillRect(0,-36,2,2);c.fillRect(4,-36,2,2)}
+    else{c.fillStyle='rgba(255,255,255,.7)';c.fillRect(3,-37,3,2)}
+  }
+  if(k.shine){c.fillStyle='rgba(255,255,255,.6)';c.fillRect(-5,-26,2,8)}
+  if(k.sparkle)for(let i=0;i<3;i++){const ph=(t*.002+i*2.1);c.fillStyle=`rgba(255,255,255,${.5+.5*Math.sin(ph*3)})`;c.fillRect(-5+((i*7)%11),-25+((i*5)%15),1.5,1.5)}
+  // top: antenna, leaf, or hat
+  if(k.leaf){c.fillStyle='#6f8f2e';c.beginPath();c.ellipse(4,-45,6,2.5,-.5,0,TAU);c.fill();c.strokeStyle='#5a4020';c.lineWidth=1.5;c.beginPath();c.moveTo(0,-42);c.lineTo(1,-46);c.stroke()}
+  else if(k.hat){c.fillStyle='#222';c.fillRect(-7,-44,14,2);c.fillRect(-5,-52,10,8);c.fillStyle='#d23';c.fillRect(-5,-46,10,2)}
+  else if(!k.skull){c.strokeStyle='#ccc';c.lineWidth=1.5;c.beginPath();c.moveTo(-4,-42);c.lineTo(-6,-48);c.stroke();c.fillStyle=Math.sin(t*.006)>0?k.trim:'#555';c.beginPath();c.arc(-6,-49,2,0,TAU);c.fill()}
+  if(jet){c.fillStyle='rgba(255,180,60,.8)';c.beginPath();c.moveTo(-11,-12);c.lineTo(-8,-2-Math.random()*6);c.lineTo(-5,-12);c.fill()}
+}
+let skinCanvases=[],skinsOpen=false;
+function openSkins(){
+  skinsOpen=true;
+  modal(`<h3>SKINS</h3><p>Unlock skins by discovering things, or buy them with stardust. You have ✨ <span id="skinDust">${fmt(S.dust)}</span>.</p><div id="skinGrid"></div>
+  <div id="codeRow"><input id="codeIn" maxlength="16" placeholder="Got a secret code?" aria-label="Secret code" autocomplete="off"><button id="codeGo">Enter</button></div><div id="codeMsg"></div>`,[['Done','gold',()=>{skinsOpen=false}]]);
+  $('modalCard').classList.add('wide');
+  drawSkinGrid();
+  const go=()=>tryCode($('codeIn').value);
+  $('codeGo').onclick=go;$('codeIn').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')go()};
+}
+function drawSkinGrid(){
+  const g=$('skinGrid');if(!g)return;g.innerHTML='';skinCanvases=[];
+  $('skinDust').textContent=fmt(S.dust);
+  for(const k of SKINS){
+    const open=skinUnlocked(k),cost=k.how.startsWith('cost:')?+k.how.split(':')[1]:0;
+    if(k.how==='code'&&!open)continue; // secret skins stay hidden until a code unlocks them
+    const b=document.createElement('button');b.className='skin'+(S.skin===k.id?' on':'')+(open?'':' locked');
+    const cv2=document.createElement('canvas');cv2.width=120;cv2.height=140;b.appendChild(cv2);skinCanvases.push([cv2,k]);
+    b.insertAdjacentHTML('beforeend',`<b>${k.name}</b><small>${S.skin===k.id?'Wearing':open?'Tap to wear':skinHow(k)}</small>`);
+    b.setAttribute('aria-label',`${k.name} skin, ${S.skin===k.id?'wearing':open?'unlocked':'locked: '+skinHow(k)}`);
+    if(!open&&cost&&S.dust<cost)b.disabled=true;
+    b.onclick=()=>{
+      if(!open){if(cost&&S.dust>=cost){S.dust-=cost;S.owned.push(k.id);SFX.found();$('codeMsg').innerHTML=`You bought the <b>${k.name}</b> skin!`}else return}
+      S.skin=k.id;SFX.pick();save();drawSkinGrid();
+    };
+    g.appendChild(b);
+  }
+  const hidden=SKINS.filter(k=>k.how==='code'&&!skinUnlocked(k)).length;
+  if(hidden)g.insertAdjacentHTML('beforeend',`<div class="skin" style="justify-content:center;opacity:.6"><span style="font-size:30px">❓</span><b>${hidden} secret</b><small>Find the codes</small></div>`);
+}
+function tryCode(raw){
+  const code=raw.trim().toUpperCase().replace(/\s+/g,''),c=CODES[code],m=$('codeMsg');
+  if(!code)return;
+  if(!c){m.innerHTML='That code doesn\'t work.';SFX.fail();$('codeIn').classList.add('shake');setTimeout(()=>$('codeIn').classList.remove('shake'),400);return}
+  if(S.codes.includes(code)){m.innerHTML='You already used that code.';SFX.known();return}
+  S.codes.push(code);
+  if(c.skin){if(!S.owned.includes(c.skin))S.owned.push(c.skin);S.skin=c.skin}
+  if(c.dust)S.dust+=c.dust;
+  SFX.found();m.innerHTML=c.msg;$('codeIn').value='';save();drawSkinGrid();
+}
+function drawSkinPreviews(t){
+  if(!skinsOpen||$('modal').style.display!=='flex'){skinsOpen=false;return}
+  for(const [c2,k] of skinCanvases){const g=c2.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,120,140);g.translate(60,126);g.scale(2.1,2.1);drawSuit(g,k,t,0,false)}
+}
+$('skinsBtn').onclick=openSkins;
+let skinCount=SKINS.filter(skinUnlocked).length;
+function checkNewSkins(){const n=SKINS.filter(skinUnlocked).length;if(n>skinCount){const k=SKINS.filter(skinUnlocked).pop();toast(`👕 New skin unlocked: <b>${k.name}</b>! Open Skins to wear it.`,4000)}skinCount=n}
 
 /* ============ MAIN LOOP ============ */
 let last=performance.now(),uiT=0;
 function loop(t){
   const dt=Math.min(.05,(t-last)/1000);last=t;
-  update(dt);draw(t);
+  update(dt);draw(t);drawSkinPreviews(t);
   if(t-uiT>150){uiT=t;$('dust').innerHTML=`✨ ${fmt(S.dust)} <small>stardust</small>`;updateTools()}
   requestAnimationFrame(loop);
 }
