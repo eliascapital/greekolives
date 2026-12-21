@@ -27,6 +27,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 button.on{background:#1f4f78;border-color:var(--ice)}
 button.go{background:var(--gold);color:#2a1d05;border-color:var(--gold)}
 button:disabled{opacity:.4;cursor:not-allowed}
+#bar button{font-size:8px;padding:6px 6px}
 button small{display:block;color:var(--gold);font-size:9px;margin-top:3px}
 button.go small{color:#5a3d00}
 #info{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:none;text-align:center;max-width:calc(100% - 20px)}
@@ -38,6 +39,11 @@ button.go small{color:#5a3d00}
 #msg h2{margin:0 0 14px;font-size:22px;font-weight:normal;color:var(--ice);line-height:1.3}
 #msg p{color:var(--dim);font-size:10px;line-height:1.9;margin:0 0 14px}
 #msg .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#diffs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+#diffs button{text-align:left;padding:10px}
+#diffs button.on{background:#1f4f78;border-color:var(--ice)}
+#diffs small{color:var(--dim);font-size:8px;line-height:1.6}
+button.locked small{color:var(--dim)}
 #banner{position:absolute;left:0;right:0;top:40%;text-align:center;font-size:20px;color:var(--gold);text-shadow:0 3px 0 #000;pointer-events:none;opacity:0;transition:opacity .4s}
 </style>
 </head>
@@ -48,6 +54,8 @@ button.go small{color:#5a3d00}
     <span class="chip" id="snow">❄ <b>0</b></span>
     <span class="chip" id="lives">♥ <b>20</b></span>
     <span class="chip" id="best">BEST <b>0</b></span>
+    <span class="chip" id="kills">💀 <b>0</b></span>
+    <span class="chip" id="diff">NORMAL</span>
     <span class="sp"></span>
     <button id="speed" type="button" title="Fast forward (F)">▶▶ x1</button>
     <button id="pause" type="button" title="Pause (P)">❚❚</button>
@@ -60,14 +68,12 @@ button.go small{color:#5a3d00}
     <div id="msg"><div class="box">
       <h2>SNOWBALL<br>SIEGE</h2>
       <p>The skeletons have risen from the frozen graveyard and are marching on your snow castle. Build forts along the path, throw snowballs yourself, and survive 20 waves.</p>
-      <p>Build: pick a fort, then click the snow · Throw: click anywhere · Upgrade or sell: click a fort · Next wave: Space</p>
+      <p>Build: pick a fort, then click the snow · Throw: click anywhere · Upgrade or sell: click a fort · Next wave: Space · New forts unlock as you survive and as the bones pile up.</p>
+      <div id="diffs"></div>
       <div class="row"><button class="go" id="play" type="button">PLAY</button></div>
     </div></div>
   </div>
   <div id="bar">
-    <button data-t="fort" type="button">1 SNOW FORT<small>❄ 50</small></button>
-    <button data-t="frost" type="button">2 FROST FORT<small>❄ 70</small></button>
-    <button data-t="cata" type="button">3 CATAPULT<small>❄ 120</small></button>
     <button class="go" id="next" type="button">NEXT WAVE<small>SPACE</small></button>
   </div>
 </div>
@@ -111,8 +117,23 @@ const CASTLE = [1.1 * T, 6.5 * T];
 const TOWERS = {
   fort:  { name: "Snow Fort",  cost: 50,  range: 2.6, rate: 0.75, dmg: 9,  speed: 9,  color: "#e8f4ff", about: "Throws snowballs fast." },
   frost: { name: "Frost Fort", cost: 70,  range: 2.3, rate: 1.0,  dmg: 4,  speed: 8,  color: "#8fd8ff", slow: 0.5, slowTime: 2, about: "Ice balls slow skeletons." },
-  cata:  { name: "Catapult",   cost: 120, range: 3.6, rate: 2.2,  dmg: 26, speed: 5,  color: "#ffffff", splash: 1.0, about: "Huge snowballs hit a crowd." }
+  cata:  { name: "Catapult",   cost: 120, range: 3.6, rate: 2.2,  dmg: 26, speed: 5,  color: "#ffffff", splash: 1.0, about: "Huge snowballs hit a crowd." },
+  icicle:   { name: "Icicle Spire",   cost: 100, unlock: 5,  range: 4.4, rate: 1.7, dmg: 34, speed: 16, color: "#bfefff", pierce: true, about: "Long-range icicles that pierce armor." },
+  blizzard: { name: "Blizzard Totem", cost: 150, unlock: 10, range: 1.9, rate: 1.3, dmg: 9,  pulse: true, slow: 0.35, slowTime: 1.5, color: "#dff4ff", about: "Blasts every skeleton nearby and chills them." },
+  cocoa:    { name: "Cocoa Cannon",   cost: 180, unlock: 15, range: 2.5, rate: 0.22, dmg: 2, speed: 10, color: "#7a4a2a", burn: 9, about: "Sprays hot cocoa. Burns through any armor." },
+  ballista: { name: "Bone Ballista",  cost: 140, kills: 60,  range: 4.8, rate: 2.0, dmg: 30, speed: 14, color: "#efe6cf", line: true, about: "Built from skeleton bones. Bolts skewer a whole line." },
+  golem:    { name: "Snow Golem",     cost: 200, kills: 175, range: 1.35, rate: 1.1, dmg: 48, melee: true, knock: 0.6, about: "Punches skeletons back down the path." },
+  aurora:   { name: "Aurora Lantern", cost: 260, kills: 350, range: 3.2, rate: 0.9, dmg: 22, chain: 4, about: "Northern-light beams jump between 4 skeletons and pierce armor." }
 };
+const TOWER_KEYS = Object.keys(TOWERS);
+const DIFFS = {
+  easy:      { name: "EASY",      about: "30 lives, extra snow", hp: 0.75, growth: 1.13, snow: 200, lives: 30, reward: 1.2, armor: 0 },
+  normal:    { name: "NORMAL",    about: "The classic siege",   hp: 1,    growth: 1.16, snow: 150, lives: 20, reward: 1,   armor: 0 },
+  hard:      { name: "HARD",      about: "Tougher bones, 15 lives", hp: 1.15, growth: 1.175, snow: 130, lives: 15, reward: 0.9, armor: 1 },
+  nightmare: { name: "NIGHTMARE", about: "10 lives. Good luck.", hp: 1.25, growth: 1.2,  snow: 170, lives: 10, reward: 0.9, armor: 1 }
+};
+let diff = localStorage.getItem("snowballsiege-diff") || "normal";
+if (!DIFFS[diff]) diff = "normal";
 const FOES = {
   bones:  { name: "Skeleton",   hp: 30,  speed: 0.95, reward: 5,  dmg: 1, size: 1 },
   runner: { name: "Bone Runner", hp: 17,  speed: 1.9,  reward: 6,  dmg: 1, size: 0.85 },
@@ -138,12 +159,17 @@ function waveList(n) {
 // ---------- State ----------
 let S;
 function reset() {
-  S = { snow: 150, lives: 20, wave: 0, towers: [], foes: [], shots: [], fx: [], queue: [], spawnT: 0,
+  const D = DIFFS[diff];
+  best = +localStorage.getItem(bestKey()) || 0;
+  S = { snow: D.snow, lives: D.lives, wave: 0, kills: 0, towers: [], foes: [], shots: [], fx: [], queue: [], spawnT: 0,
         inWave: false, build: null, sel: null, throwCD: 0, over: false, won: false, endless: false, time: 0 };
   setBuild(null); select(null); hud();
 }
 let speed = 1, paused = false, sound = true;
-let best = +localStorage.getItem("snowballsiege-best") || 0;
+let best = 0;
+function bestKey() { return diff === "normal" ? "snowballsiege-best" : "snowballsiege-best-" + diff; }
+function unlocked(t) { const d = TOWERS[t]; return d.kills ? S.kills >= d.kills : !d.unlock || S.wave >= d.unlock; }
+function lockText(d) { return d.kills ? "💀 " + d.kills + " KILLS" : "WAVE " + d.unlock; }
 const flakes = [...Array(90)].map(() => ({ x: Math.random() * W, y: Math.random() * H, r: 0.8 + Math.random() * 2, v: 14 + Math.random() * 26, w: Math.random() * 6.28 }));
 
 // ---------- Canvas & scaling ----------
@@ -160,6 +186,7 @@ function fit() {
   bg = null;
 }
 addEventListener("resize", fit);
+if (window.ResizeObserver) new ResizeObserver(() => fit()).observe(view);
 
 // ---------- Sound ----------
 let ac;
@@ -183,15 +210,21 @@ function hud() {
   $("snow").innerHTML = "❄ <b>" + S.snow + "</b>";
   $("lives").innerHTML = "♥ <b>" + Math.max(0, S.lives) + "</b>";
   $("best").innerHTML = "BEST <b>" + best + "</b>";
+  $("diff").textContent = DIFFS[diff].name;
+  $("kills").innerHTML = "💀 <b>" + S.kills + "</b>";
   for (const b of document.querySelectorAll("[data-t]")) {
-    b.disabled = S.snow < TOWERS[b.dataset.t].cost;
+    const t = b.dataset.t, d = TOWERS[t], open = unlocked(t), i = TOWER_KEYS.indexOf(t) + 1;
+    b.classList.toggle("locked", !open);
+    b.innerHTML = (open ? i + " " + d.name.toUpperCase() + "<small>❄ " + d.cost + "</small>" : "🔒 " + d.name.toUpperCase() + "<small>" + lockText(d) + "</small>");
+    b.title = open ? d.about : "Unlocks at " + lockText(d).replace("💀 ", "").toLowerCase();
+    b.disabled = !open || S.snow < d.cost;
     b.classList.toggle("on", S.build === b.dataset.t);
   }
   $("next").disabled = S.inWave || S.over;
   if (S.sel) showInfo();
 }
 function setBuild(t) {
-  if (t && S.snow < TOWERS[t].cost) return;
+  if (t && (!unlocked(t) || S.snow < TOWERS[t].cost)) return;
   S.build = S.build === t ? null : t;
   if (S.build) select(null);
   hud();
@@ -231,6 +264,11 @@ function flash(text) {
   banner.textContent = text; banner.style.opacity = 1;
   clearTimeout(flash.t); flash.t = setTimeout(() => banner.style.opacity = 0, 1600);
 }
+function titleScreen() {
+  showMsg("SNOWBALL<br>SIEGE", "Pick a difficulty. New forts unlock at waves 5, 10 and 15, and at 60, 175 and 350 skeleton kills.", [["PLAY", () => { msg.style.display = "none"; reset(); }, "go"]]);
+  const box = document.createElement("div"); box.id = "diffs";
+  msg.querySelector(".row").before(box); diffPicker(box);
+}
 function showMsg(title, body, buttons) {
   msg.innerHTML = "<div class='box'><h2>" + title + "</h2><p>" + body + "</p><div class='row'></div></div>";
   const row = msg.querySelector(".row");
@@ -246,7 +284,9 @@ function startWave() {
   if (S.inWave || S.over) return;
   S.wave++;
   S.queue = waveList(S.wave); S.spawnT = 0.5; S.inWave = true;
-  if (S.wave % 5 === 0) flash("BONE GIANT INCOMING!"); else flash("WAVE " + S.wave);
+  const fresh = TOWER_KEYS.find(t => TOWERS[t].unlock === S.wave);
+  if (fresh) { flash("NEW: " + TOWERS[fresh].name.toUpperCase() + "!"); beep(660, 0.3, "triangle", 0.06, 400); }
+  else if (S.wave % 5 === 0) flash("BONE GIANT INCOMING!"); else flash("WAVE " + S.wave);
   beep(180, 0.25, "sawtooth", 0.05, -60);
   hud();
 }
@@ -287,9 +327,7 @@ function inBoard(x, y) { return x >= 0 && y >= 0 && x < COLS && y < ROWS; }
 addEventListener("keydown", e => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
-  if (k === "1") setBuild("fort");
-  else if (k === "2") setBuild("frost");
-  else if (k === "3") setBuild("cata");
+  if (k.length === 1 && k >= "1" && k <= "9" && TOWER_KEYS[+k - 1]) setBuild(TOWER_KEYS[+k - 1]);
   else if (k === " ") { e.preventDefault(); if (msg.style.display === "none") startWave(); }
   else if (k === "escape") { setBuild(null); select(null); S.build = null; hud(); }
   else if (k === "f") toggleSpeed();
@@ -297,7 +335,23 @@ addEventListener("keydown", e => {
   else if (k === "m") toggleSound();
   else if (k === "u" && S.sel) upgrade(S.sel);
 });
-for (const b of document.querySelectorAll("[data-t]")) b.onclick = () => setBuild(b.dataset.t);
+for (const t of TOWER_KEYS) {
+  const b = document.createElement("button");
+  b.type = "button"; b.dataset.t = t; b.onclick = () => setBuild(t);
+  $("bar").insertBefore(b, $("next"));
+}
+function diffPicker(box) {
+  box.innerHTML = "";
+  for (const k in DIFFS) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = k === diff ? "on" : "";
+    const hi = +localStorage.getItem(k === "normal" ? "snowballsiege-best" : "snowballsiege-best-" + k) || 0;
+    b.innerHTML = DIFFS[k].name + "<small>" + DIFFS[k].about + (hi ? " · best " + hi : "") + "</small>";
+    b.onclick = () => { diff = k; localStorage.setItem("snowballsiege-diff", k); diffPicker(box); };
+    box.appendChild(b);
+  }
+}
+diffPicker($("diffs"));
 $("next").onclick = startWave;
 function toggleSpeed() { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $("speed").textContent = "▶▶ x" + speed; }
 function togglePause() { paused = !paused; $("pause").textContent = paused ? "▶" : "❚❚"; if (paused) flash("PAUSED"); }
@@ -308,8 +362,8 @@ $("play").onclick = () => { msg.style.display = "none"; reset(); };
 // ---------- Simulation ----------
 function shoot(x, y, tx, ty, o) {
   const a = Math.atan2(ty - y, tx - x), dist = Math.hypot(tx - x, ty - y);
-  S.shots.push({ x, y, vx: Math.cos(a) * o.speed * T, vy: Math.sin(a) * o.speed * T, life: o.manual ? 1.4 : dist / (o.speed * T) + 0.05,
-                 sx: x, sy: y, ex: tx, ey: ty, ...o });
+  S.shots.push({ x, y, vx: Math.cos(a) * o.speed * T, vy: Math.sin(a) * o.speed * T, 
+                 sx: x, sy: y, ex: tx, ey: ty, ...o, life: o.life || (o.manual ? 1.4 : dist / (o.speed * T) + 0.05), hits: o.line ? new Set() : null });
 }
 function puff(x, y, color, n = 8) {
   for (let i = 0; i < n; i++) {
@@ -323,21 +377,24 @@ function bonesFx(x, y, n = 6) {
     S.fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.7 + Math.random() * 0.4, max: 1.1, color: "#efe6cf", r: 2, bone: true, rot: Math.random() * 6, grav: 380 });
   }
 }
-function hurt(f, dmg, slow, slowTime) {
-  const real = Math.max(1, dmg - (f.armor || 0));
-  f.hp -= real; f.hit = 0.12;
-  if (slow) { f.slow = Math.max(f.slow, slow); f.slowT = Math.max(f.slowT, slowTime); }
+function hurt(f, dmg, o = {}) {
+  const real = o.raw ? dmg : Math.max(1, dmg - (o.pierce ? 0 : f.armor || 0));
+  f.hp -= real; if (!o.raw) f.hit = 0.12;
+  if (o.slow) { f.slow = Math.max(f.slow, o.slow); f.slowT = Math.max(f.slowT, o.slowTime); }
+  if (o.burn) { f.burn = Math.max(f.burn, o.burn); f.burnT = 3; }
   if (f.hp <= 0 && !f.dead) {
-    f.dead = true; S.snow += f.reward; bonesFx(f.x, f.y - 10, f.type === "giant" ? 20 : 7);
+    f.dead = true; S.snow += f.reward; S.kills++;
+    const got = TOWER_KEYS.find(t => TOWERS[t].kills === S.kills);
+    if (got) { flash("NEW: " + TOWERS[got].name.toUpperCase() + "!"); beep(660, 0.3, "triangle", 0.06, 400); } bonesFx(f.x, f.y - 10, f.type === "giant" ? 20 : 7);
     beep(f.type === "giant" ? 90 : 220, f.type === "giant" ? 0.5 : 0.09, "sawtooth", 0.05, -100);
     S.fx.push({ x: f.x, y: f.y - 24, vx: 0, vy: -40, life: 0.8, max: 0.8, text: "+" + f.reward });
     hud();
   }
 }
 function spawn(type) {
-  const d = FOES[type], mul = Math.pow(1.16, S.wave - 1);
-  S.foes.push({ type, d: -0.3, hp: Math.round(d.hp * mul), max: Math.round(d.hp * mul), speed: d.speed, reward: d.reward, dmg: d.dmg,
-                size: d.size, armor: d.armor ? d.armor + Math.floor(S.wave / 6) : 0, slow: 0, slowT: 0, hit: 0, walk: Math.random() * 6, x: W + 30, y: 1.5 * T, off: (Math.random() - 0.5) * 16 });
+  const D = DIFFS[diff], d = FOES[type], mul = D.hp * Math.pow(D.growth, S.wave - 1);
+  S.foes.push({ type, d: -0.3, hp: Math.round(d.hp * mul), max: Math.round(d.hp * mul), speed: d.speed, reward: Math.max(1, Math.round(d.reward * D.reward)), dmg: d.dmg,
+                size: d.size, armor: d.armor ? d.armor + D.armor + Math.floor(S.wave / 6) : 0, slow: 0, slowT: 0, burn: 0, burnT: 0, hit: 0, walk: Math.random() * 6, x: W + 30, y: 1.5 * T, off: (Math.random() - 0.5) * 16 });
 }
 function step(dt) {
   S.time += dt;
@@ -350,6 +407,11 @@ function step(dt) {
   // skeletons
   for (const f of S.foes) {
     if (f.slowT > 0) { f.slowT -= dt; if (f.slowT <= 0) f.slow = 0; }
+    if (f.burnT > 0) {
+      f.burnT -= dt; hurt(f, f.burn * dt, { raw: true }); if (f.burnT <= 0) f.burn = 0;
+      if (Math.random() < dt * 8) S.fx.push({ x: f.x + (Math.random() - 0.5) * 10, y: f.y - 20 * f.size, vx: 0, vy: -30, life: 0.5, max: 0.5, color: "rgba(255,255,255,.7)", r: 3, grav: -20 });
+      if (f.dead) continue;
+    }
     const sp = f.speed * (1 - f.slow);
     f.d += sp * dt; f.walk += sp * dt * 7; f.hit -= dt;
     const [x, y] = pointAt(f.d);
@@ -369,15 +431,40 @@ function step(dt) {
     for (const f of S.foes) if (Math.hypot(f.x - tw.x, f.y - tw.y) <= range && f.d > bestD) { bestD = f.d; target = f; }
     if (target) {
       // lead the target a little
-      const lead = Math.hypot(target.x - tw.x, target.y - tw.y) / (d.speed * T);
+      const lead = Math.hypot(target.x - tw.x, target.y - tw.y) / ((d.speed || 10) * T);
       const [px, py] = pointAt(target.d + target.speed * (1 - target.slow) * lead);
       tw.aim = Math.atan2(py - tw.y, px - tw.x);
-      if (tw.cd <= 0) {
+      if (tw.cd <= 0 && d.melee) {
+        tw.cd = d.rate / (1 + (lv - 1) * 0.25); tw.kick = 1;
+        hurt(target, Math.round(d.dmg * (1 + (lv - 1) * 0.6)));
+        target.d = Math.max(0, target.d - (target.type === "giant" ? 0.12 : d.knock + (lv - 1) * 0.15));
+        puff(target.x, target.y - 12, "#ffffff", 8); shake = Math.max(shake, 2);
+        beep(110, 0.1, "square", 0.05, -40);
+      } else if (tw.cd <= 0 && d.chain) {
+        tw.cd = d.rate / (1 + (lv - 1) * 0.25); tw.kick = 1;
+        const dmg = Math.round(d.dmg * (1 + (lv - 1) * 0.6)), pts = [[tw.x, tw.y - 26]], hit = new Set();
+        let cur = target;
+        for (let i = 0; i < d.chain + (lv - 1) && cur; i++) {
+          hit.add(cur); pts.push([cur.x, cur.y - 14 * cur.size]); hurt(cur, dmg, { pierce: true });
+          let next = null, nd = 1.8 * T;
+          for (const f of S.foes) if (!hit.has(f) && !f.dead) { const dd = Math.hypot(f.x - cur.x, f.y - cur.y); if (dd < nd) { nd = dd; next = f; } }
+          cur = next;
+        }
+        S.fx.push({ x: 0, y: 0, vx: 0, vy: 0, life: 0.25, max: 0.25, beam: pts, grav: 0 });
+        beep(1500, 0.08, "sine", 0.025, 600);
+      } else if (tw.cd <= 0 && d.pulse) {
         tw.cd = d.rate / (1 + (lv - 1) * 0.25); tw.kick = 1;
         const dmg = Math.round(d.dmg * (1 + (lv - 1) * 0.6));
-        shoot(tw.x, tw.y - 8, px, py, { dmg, speed: d.speed, r: tw.type === "cata" ? 10 + lv : 5, color: d.color, slow: d.slow ? d.slow + (lv - 1) * 0.08 : 0,
-                                        slowTime: d.slowTime, splash: d.splash ? (d.splash + (lv - 1) * 0.2) * T : 0, arc: tw.type === "cata" });
-        beep(tw.type === "cata" ? 160 : tw.type === "frost" ? 900 : 600, 0.04, "triangle", 0.02, -200);
+        for (const f of S.foes) if (Math.hypot(f.x - tw.x, f.y - tw.y) <= range) hurt(f, dmg, { slow: d.slow + (lv - 1) * 0.07, slowTime: d.slowTime });
+        S.fx.push({ x: tw.x, y: tw.y, vx: 0, vy: 0, life: 0.45, max: 0.45, ring: range, grav: 0 });
+        beep(1200, 0.12, "sine", 0.02, -900);
+      } else if (tw.cd <= 0) {
+        tw.cd = d.rate / (1 + (lv - 1) * 0.25); tw.kick = 1;
+        const dmg = Math.round(d.dmg * (1 + (lv - 1) * 0.6));
+        shoot(tw.x, tw.y - 8, px, py, { dmg, speed: d.speed, r: tw.type === "cata" ? 10 + lv : tw.type === "cocoa" ? 3.5 : tw.type === "ballista" ? 4 : 5, color: d.color, slow: d.slow ? d.slow + (lv - 1) * 0.08 : 0,
+                                        slowTime: d.slowTime, splash: d.splash ? (d.splash + (lv - 1) * 0.2) * T : 0, arc: tw.type === "cata",
+                                        pierce: d.pierce, line: d.line, life: d.line ? range / (d.speed * T) * 1.15 : 0, burn: d.burn ? d.burn * (1 + (lv - 1) * 0.7) : 0, icicle: tw.type === "icicle", bolt: tw.type === "ballista" });
+        if (tw.type !== "cocoa" || Math.random() < 0.3) beep(tw.type === "cata" ? 160 : tw.type === "frost" ? 900 : tw.type === "icicle" ? 1400 : tw.type === "cocoa" ? 260 : tw.type === "ballista" ? 200 : 600, 0.04, "triangle", 0.02, -200);
       }
     }
   }
@@ -391,9 +478,13 @@ function step(dt) {
       }
       continue;
     }
-    for (const f of S.foes) {
+    if (s.line) {
+      for (const f of S.foes) if (!f.dead && !s.hits.has(f) && Math.hypot(f.x - s.x, f.y - 14 * f.size - s.y) < 14 * f.size + s.r + 4) {
+        s.hits.add(f); hurt(f, s.dmg, s); bonesFx(s.x, s.y, 1);
+      }
+    } else for (const f of S.foes) {
       if (!f.dead && Math.hypot(f.x - s.x, f.y - 14 * f.size - s.y) < 14 * f.size + s.r) {
-        hurt(f, s.dmg, s.slow, s.slowTime); puff(s.x, s.y, s.color, 6); s.done = true; break;
+        hurt(f, s.dmg, s); puff(s.x, s.y, s.color, 6); s.done = true; break;
       }
     }
     if (s.life <= 0 || s.x < -20 || s.x > W + 20 || s.y < -20 || s.y > H + 20) { if (!s.done && s.manual) puff(s.x, s.y, "#ffffff", 4); s.done = true; }
@@ -406,19 +497,19 @@ function step(dt) {
   if (S.inWave && !S.queue.length && !S.foes.length) {
     S.inWave = false;
     const bonus = 15 + S.wave * 3; S.snow += bonus;
-    if (S.wave > best) { best = S.wave; localStorage.setItem("snowballsiege-best", best); }
+    if (S.wave > best) { best = S.wave; localStorage.setItem(bestKey(), best); }
     if (S.wave === LAST_WAVE && !S.endless) {
       S.won = true;
-      showMsg("THE CASTLE<br>STANDS!", "You held off all " + LAST_WAVE + " waves of skeletons. Keep going in endless mode to see how long you last?", [
-        ["ENDLESS", () => { msg.style.display = "none"; S.endless = true; hud(); }, "go"], ["NEW GAME", () => { msg.style.display = "none"; reset(); }]]);
+      showMsg("THE CASTLE<br>STANDS!", "You held off all " + LAST_WAVE + " waves of skeletons on " + DIFFS[diff].name + ". Keep going in endless mode to see how long you last?", [
+        ["ENDLESS", () => { msg.style.display = "none"; S.endless = true; hud(); }, "go"], ["NEW GAME", () => { msg.style.display = "none"; reset(); }], ["CHANGE DIFFICULTY", titleScreen]]);
     } else flash("WAVE CLEARED +❄" + bonus);
     hud();
   }
   if (S.lives <= 0 && !S.over) {
     S.over = true;
-    if (S.wave - 1 > best) { best = S.wave - 1; localStorage.setItem("snowballsiege-best", best); }
+    if (S.wave - 1 > best) { best = S.wave - 1; localStorage.setItem(bestKey(), best); }
     beep(200, 0.8, "sawtooth", 0.06, -170);
-    showMsg("THE CASTLE<br>HAS FALLEN", "The skeletons broke through on wave " + S.wave + ". Best: wave " + best + ".", [["TRY AGAIN", () => { msg.style.display = "none"; reset(); }, "go"]]);
+    showMsg("THE CASTLE<br>HAS FALLEN", "The skeletons broke through on wave " + S.wave + " on " + DIFFS[diff].name + ". Best: wave " + best + ".", [["TRY AGAIN", () => { msg.style.display = "none"; reset(); }, "go"], ["CHANGE DIFFICULTY", titleScreen]]);
     hud();
   }
 }
@@ -487,6 +578,62 @@ function drawFort(tw) {
     ctx.save(); ctx.translate(x, y + 4); ctx.rotate(tw.aim - tw.kick * 0.5);
     ctx.fillStyle = "#9a6d40"; ctx.fillRect(0, -3, 26, 6);
     ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(26, 0, 6 + lv, 0, 6.28); ctx.fill(); ctx.restore();
+  } else if (tw.type === "ballista") {
+    ctx.fillStyle = "#6b4a2b"; ctx.fillRect(x - 16, y + 8, 32, 8); ctx.fillRect(x - 3, y - 4, 6, 14);
+    ctx.fillStyle = "#efe6cf"; for (const sx of [x - 16, x + 16]) { ctx.beginPath(); ctx.arc(sx, y + 12, 4, 0, 6.28); ctx.fill(); }
+    ctx.save(); ctx.translate(x, y - 4); ctx.rotate(tw.aim);
+    ctx.fillStyle = "#8a6a44"; ctx.fillRect(-10, -3, 30, 6);
+    ctx.strokeStyle = "#efe6cf"; ctx.lineWidth = 4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(4, 0, 16, -1.2, 1.2); ctx.stroke();
+    ctx.strokeStyle = "#555"; ctx.lineWidth = 1; const pull = (1 - tw.kick) * 6;
+    ctx.beginPath(); ctx.moveTo(4 + Math.cos(-1.2) * 16, Math.sin(-1.2) * 16); ctx.lineTo(-6 - pull, 0); ctx.lineTo(4 + Math.cos(1.2) * 16, Math.sin(1.2) * 16); ctx.stroke();
+    ctx.fillStyle = "#efe6cf"; ctx.beginPath(); ctx.arc(-10, 0, 4, 0, 6.28); ctx.fill(); ctx.fillStyle = "#2a2230"; ctx.fillRect(-12, -1.5, 1.6, 1.6); ctx.fillRect(-9, -1.5, 1.6, 1.6);
+    ctx.restore();
+  } else if (tw.type === "golem") {
+    const p = tw.kick, side = Math.cos(tw.aim) >= 0 ? 1 : -1;
+    ctx.fillStyle = "#f4f9ff"; ctx.strokeStyle = "#9bb6d3"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(x, y + 8, 17, 13, 0, 0, 6.28); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(x, y - 10, 13, 11, 0, 0, 6.28); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y - 26, 8, 0, 6.28); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#2f3a4a"; ctx.fillRect(x - 4, y - 28, 3, 3); ctx.fillRect(x + 2, y - 28, 3, 3);
+    ctx.fillStyle = "#ff8a3d"; ctx.beginPath(); ctx.moveTo(x, y - 25); ctx.lineTo(x + 7 * side, y - 23.5); ctx.lineTo(x, y - 22); ctx.fill();
+    ctx.fillStyle = "#e6f1fb"; ctx.strokeStyle = "#9bb6d3";
+    const fx = x + side * (14 + p * 14), fy = y - 8 + Math.sin(tw.aim) * p * 10;
+    ctx.beginPath(); ctx.arc(fx, fy, 6 + lv, 0, 6.28); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x - side * 14, y - 4, 5 + lv, 0, 6.28); ctx.fill(); ctx.stroke();
+  } else if (tw.type === "aurora") {
+    ctx.fillStyle = "#3b4f6b"; ctx.fillRect(x - 2.5, y - 20, 5, 36); ctx.fillRect(x - 10, y + 14, 20, 4);
+    const hue = (S.time * 60) % 360;
+    const glow = ctx.createRadialGradient(x, y - 26, 2, x, y - 26, 22 + tw.kick * 8);
+    glow.addColorStop(0, "hsla(" + hue + ",90%,75%,.9)"); glow.addColorStop(1, "hsla(" + hue + ",90%,60%,0)");
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y - 26, 30, 0, 6.28); ctx.fill();
+    ctx.fillStyle = "#2a3446"; ctx.fillRect(x - 8, y - 36, 16, 3); ctx.fillRect(x - 7, y - 18, 14, 3);
+    ctx.fillStyle = "hsl(" + hue + ",90%,80%)"; ctx.fillRect(x - 6, y - 33, 12, 15);
+    ctx.fillStyle = "#ffd166"; for (let i = 0; i < lv; i++) ctx.fillRect(x - 1.5, y - 30 + i * 4, 3, 2);
+  } else if (tw.type === "icicle") {
+    ctx.fillStyle = "#cfefff"; ctx.strokeStyle = "#6fb6e0"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(x, y + 12, 18, 8, 0, 0, 6.28); ctx.fill(); ctx.stroke();
+    for (const [ox, h, w] of [[-9, 26, 6], [9, 22, 6], [0, 40 + lv * 4, 8]]) {
+      ctx.fillStyle = ox ? "#a8ddf7" : "#e6f8ff";
+      ctx.beginPath(); ctx.moveTo(x + ox - w, y + 12); ctx.lineTo(x + ox, y + 12 - h); ctx.lineTo(x + ox + w, y + 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(255,255,255," + (0.4 + tw.kick * 0.6) + ")"; ctx.beginPath(); ctx.arc(x, y - 22 - lv * 4, 3 + tw.kick * 3, 0, 6.28); ctx.fill();
+  } else if (tw.type === "blizzard") {
+    ctx.fillStyle = "#6b5a8a"; ctx.fillRect(x - 7, y - 18, 14, 34);
+    ctx.fillStyle = "#e9f6ff"; ctx.fillRect(x - 9, y - 22, 18, 6); ctx.fillRect(x - 9, y - 4, 18, 4); ctx.fillRect(x - 10, y + 12, 20, 6);
+    ctx.fillStyle = "#8fd8ff"; ctx.fillRect(x - 4, y - 14, 3, 3); ctx.fillRect(x + 1, y - 14, 3, 3);
+    ctx.fillStyle = "#fff";
+    for (let i = 0; i < 3 + lv; i++) { const a = S.time * 3 + i * 6.28 / (3 + lv); ctx.beginPath(); ctx.arc(x + Math.cos(a) * 16, y - 6 + Math.sin(a) * 7, 2.2, 0, 6.28); ctx.fill(); }
+  } else if (tw.type === "cocoa") {
+    ctx.fillStyle = "#c0392b"; ctx.strokeStyle = "#7a1f16"; ctx.lineWidth = 2;
+    ctx.fillRect(x - 14, y - 8, 28, 24); ctx.strokeRect(x - 14, y - 8, 28, 24);
+    ctx.beginPath(); ctx.arc(x + 16, y + 4, 6, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.fillRect(x - 14, y + 2, 28, 4);
+    ctx.fillStyle = "#5a321c"; ctx.fillRect(x - 12, y - 8, 24, 4);
+    ctx.save(); ctx.translate(x, y - 8); ctx.rotate(tw.aim);
+    ctx.fillStyle = "#8a8f99"; ctx.fillRect(0, -3.5, 20 - tw.kick * 3, 7); ctx.restore();
+    ctx.fillStyle = "rgba(255,255,255,.6)";
+    for (let i = 0; i < lv; i++) { const k = (S.time * 0.8 + i / lv) % 1; ctx.beginPath(); ctx.arc(x - 6 + i * 6 + Math.sin(k * 9) * 2, y - 12 - k * 16, 2.5 * (1 - k) + 1, 0, 6.28); ctx.fill(); }
   } else {
     // round snow fort with crenellations
     const c1 = tw.type === "frost" ? "#d6f1ff" : "#f7fbff", c2 = tw.type === "frost" ? "#7cc9f2" : "#b9cfe6";
@@ -507,7 +654,7 @@ function drawFort(tw) {
 }
 function drawFoe(f) {
   const s = f.size, x = f.x, y = f.y, sw = Math.sin(f.walk), hurtFlash = f.hit > 0;
-  const bone = hurtFlash ? "#ffffff" : f.slow ? "#cdeeff" : "#efe6cf", dark = "#2a2230";
+  const bone = hurtFlash ? "#ffffff" : f.burnT > 0 ? "#ffcf9e" : f.slow ? "#cdeeff" : "#efe6cf", dark = "#2a2230";
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
   ctx.fillStyle = "rgba(60,90,130,.3)"; ctx.beginPath(); ctx.ellipse(0, 12, 10, 3.5, 0, 0, 6.28); ctx.fill();
   ctx.strokeStyle = bone; ctx.lineWidth = 2.6; ctx.lineCap = "round";
@@ -568,14 +715,33 @@ function draw(dt) {
     let { x, y } = s, lift = 0;
     if (s.arc) { const total = Math.hypot(s.ex - s.sx, s.ey - s.sy), done = Math.hypot(x - s.sx, y - s.sy); const k = Math.min(1, done / Math.max(1, total)); lift = Math.sin(k * Math.PI) * Math.min(90, total * 0.4); }
     ctx.fillStyle = "rgba(60,90,130,.25)"; ctx.beginPath(); ctx.ellipse(x, y + 4, s.r, s.r * 0.4, 0, 0, 6.28); ctx.fill();
-    ctx.fillStyle = s.color; ctx.strokeStyle = "#9bb6d3"; ctx.lineWidth = 1;
+    if (s.bolt) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(s.vy, s.vx));
+      ctx.strokeStyle = "#efe6cf"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(10, 0); ctx.stroke();
+      ctx.fillStyle = "#efe6cf"; ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(8, -5); ctx.lineTo(8, 5); ctx.fill();
+      ctx.restore(); continue;
+    }
+    if (s.icicle) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(s.vy, s.vx));
+      ctx.fillStyle = s.color; ctx.strokeStyle = "#5fa8d3"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, -3.5); ctx.lineTo(-8, 3.5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      continue;
+    }
+    ctx.fillStyle = s.color; ctx.strokeStyle = s.burn ? "#4a2a14" : "#9bb6d3"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(x, y - lift, s.r, 0, 6.28); ctx.fill(); ctx.stroke();
   }
   // particles
   for (const p of S.fx) {
     const a = Math.min(1, p.life / (p.max * 0.5));
     ctx.globalAlpha = a;
-    if (p.text) { ctx.fillStyle = "#c48a00"; ctx.font = "10px 'Press Start 2P', monospace"; ctx.textAlign = "center"; ctx.fillText(p.text, p.x, p.y); }
+    if (p.beam) {
+      const hue = (S.time * 60) % 360;
+      for (const [w, c] of [[7, "hsla(" + hue + ",90%,65%,.35)"], [2.5, "hsla(" + ((hue + 60) % 360) + ",100%,88%,1)"]]) {
+        ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath();
+        p.beam.forEach(([bx, by], i) => i ? ctx.lineTo(bx + (Math.random() - 0.5) * 4, by + (Math.random() - 0.5) * 4) : ctx.moveTo(bx, by)); ctx.stroke();
+      }
+    } else if (p.ring) { const k = 1 - p.life / p.max; ctx.strokeStyle = "rgba(143,216,255,.9)"; ctx.lineWidth = 4 * (1 - k) + 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.ring * (0.3 + k * 0.7), 0, 6.28); ctx.stroke(); }
+    else if (p.text) { ctx.fillStyle = "#c48a00"; ctx.font = "10px 'Press Start 2P', monospace"; ctx.textAlign = "center"; ctx.fillText(p.text, p.x, p.y); }
     else if (p.bone) { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color; ctx.fillRect(-5, -1.2, 10, 2.4); ctx.beginPath(); ctx.arc(-5, 0, 2, 0, 6.28); ctx.arc(5, 0, 2, 0, 6.28); ctx.fill(); ctx.restore(); }
     else { ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill(); }
   }
