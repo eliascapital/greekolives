@@ -612,7 +612,7 @@ function showVsEnd(){if(VS.ended)return;VS.ended=1;
  $('winTxt').textContent=win?"Your rival's forest ran dry and withered away. The city is yours.":'Your rival drained your sources and your forest withered away.';
  $('keep').classList.add('hid');$('again').textContent='Back to solo';$('win').classList.remove('hid');
 }
-function lost(){if(!VS||VS.ended)return;VS.ended=1;running=false;
+function lost(){if(!VS||VS.gone)return;VS.gone=1;if(VS.ended)return;VS.ended=1;running=false;
  $('winH').textContent='Match over';$('winTxt').textContent='Your rival left the game.';$('keep').classList.add('hid');$('again').textContent='Back to solo';$('win').classList.remove('hid');
 }
 $('vsBtn').onclick=()=>{$('intro').classList.add('hid');$('lobby').classList.remove('hid');lobbyMsg('');$('codeShow').textContent=''};
@@ -778,7 +778,7 @@ function frame(now){
  const k=(keys.has('a')||keys.has('arrowleft')?-1:0)+(keys.has('d')||keys.has('arrowright')?1:0),j=(keys.has('w')||keys.has('arrowup')?-1:0)+(keys.has('s')||keys.has('arrowdown')?1:0);
  if(k||j){cam.x+=k*600*dt/cam.z;cam.y+=j*600*dt/cam.z;clampCam()}
  if(running&&(!paused||VS))update(dt);
- if(VS&&running&&!VS.ended){netT+=dt;if(netT>=(VS.host?.25:1)){netT=0;VS.host?sendState():send({a:'ping'})}if(performance.now()-VS.rx>15000)lost()}
+ if(VS&&running&&!VS.gone){netT+=dt;if(netT>=(VS.host?.25:1)){netT=0;VS.host?sendState():send({a:'ping'})}if(performance.now()-VS.rx>15000)lost()}
  draw();
  cardT+=dt;if(cardT>.5&&sel&&!cardDown){cardT=0;renderCard()}
  saveT+=dt;if(saveT>5){saveT=0;save()}
