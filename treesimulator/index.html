@@ -51,7 +51,18 @@ kbd{font:11px "Nunito Sans";opacity:.6;margin-left:4px}
 .ov ul{padding-left:18px;margin:0 0 18px;color:var(--dim)}
 .ov li{margin:6px 0}.ov li b{color:var(--ink)}
 .hid{display:none!important}
-@media(max-width:640px){h1{font-size:17px}#clock{display:none}.chip{padding:3px 8px;font-size:13px}#card{top:auto;bottom:118px;right:8px}kbd{display:none}}
+.skingrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:8px}
+.skin{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;min-height:0;font-weight:700;text-align:center}
+.skin canvas{position:static;width:110px;height:110px;display:block}
+.skin small{font-weight:400;color:var(--dim);font-size:12px}
+.skin.on{background:#3d6b2a;border-color:#8fcf63}
+.skin.locked canvas{filter:brightness(0) opacity(.45)}
+.skin.locked{cursor:not-allowed}
+.code{display:flex;gap:6px;margin-top:14px}
+.code input{flex:1;font:700 15px "Nunito Sans",sans-serif;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:11px;padding:0 12px;min-height:44px;text-transform:uppercase;letter-spacing:1px;user-select:text;-webkit-user-select:text}
+.code input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.codemsg{min-height:1.4em;margin:6px 0 0;font-size:14px;color:var(--dim)}
+@media(max-width:640px){.skin canvas{width:84px;height:84px}.ov h2{font-size:34px}h1{font-size:17px}#clock{display:none}.chip{padding:3px 8px;font-size:13px}#card{top:auto;bottom:118px;right:8px}kbd{display:none}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
@@ -73,6 +84,7 @@ kbd{font:11px "Nunito Sans";opacity:.6;margin-left:4px}
  <button id="zIn" aria-label="Zoom in">+</button>
  <button id="pause">Pause<kbd>Space</kbd></button>
  <button id="music" title="Calm background music (M)" aria-label="Music">♪ On</button>
+ <button id="skinsBtn" title="Change how your trees look">Skins</button>
  <button id="help">How to play</button>
 </nav>
 <div class="ov" id="intro"><div>
@@ -87,8 +99,16 @@ kbd{font:11px "Nunito Sans";opacity:.6;margin-left:4px}
   <li><b>Plant and grow trees.</b> More trees mean more sugar each day. Plant saplings above your roots and tap a tree to grow it bigger.</li>
   <li><b>Reclaim the city.</b> Roots crowding a building's foundation and trees beside it crack the concrete. Overgrow every building to win.</li>
  </ul>
- <p style="color:var(--dim);font-size:13px;margin:-6px 0 14px">Drag empty space to look around. Scroll or pinch to zoom. Your forest saves itself in this browser. Tap ♪ or press M to turn the calm music on or off.</p>
+ <p style="color:var(--dim);font-size:13px;margin:-6px 0 14px">Drag empty space to look around. Scroll or pinch to zoom. Your forest saves itself in this browser. Tap ♪ or press M to turn the calm music on or off. Tap Skins to change how your trees look.</p>
  <div class="row"><button class="gold" id="go">Begin</button><button id="fresh" class="hid">Start a new forest</button></div>
+</div></div>
+<div class="ov hid" id="skins"><div>
+ <h2>Tree skins</h2>
+ <p class="lede">Pick how every tree in your forest looks. Unlock more by growing your forest. Skins stay unlocked even if you start a new forest.</p>
+ <div class="skingrid" id="skingrid"></div>
+ <form class="code" id="codeForm" autocomplete="off"><input id="codeIn" maxlength="20" placeholder="Got a secret code?" aria-label="Secret code" spellcheck="false"><button>Enter</button></form>
+ <p id="codeMsg" class="codemsg"></p>
+ <div class="row"><button class="gold" id="skinsDone">Back to the forest</button></div>
 </div></div>
 <div class="ov hid" id="win"><div>
  <h2>The city is a forest</h2>
@@ -103,6 +123,17 @@ const CAP={s:400,w:250,n:200,p:200};
 const RES=[['s','Sugar','#f2c14e'],['w','Water','#5fb4ff'],['n','Nitrogen','#b5e05a'],['p','Phosphorus','#ff8a3d']];
 const SEASONS=[['Spring',1.1,'#77c74e'],['Summer',1.25,'#3f8f3a'],['Autumn',.85,'#d98a2b'],['Winter',.45,'#8e9c84']];
 const OFFERS=[{k:'Stingy',pay:.4,mult:.6,mood:-.45},{k:'Fair',pay:1,mult:1,mood:.15},{k:'Generous',pay:2,mult:1.4,mood:.5}];
+/* tree skins: leaf colours by season [spring,summer,autumn,winter] */
+const SKINS={
+ oak:{name:'Oak',trunk:'#4a3020',how:'Your first forest'},
+ cherry:{name:'Cherry Blossom',trunk:'#5a3328',leaf:['#f6b6cf','#f29bbd','#e98aa9','#f3c6d6'],dots:'#fff2f6',dotR:1.6,how:'Have 4 trees at once',test:()=>S.trees.length>=4},
+ maple:{name:'Red Maple',trunk:'#4b2a1a',leaf:['#d9532c','#c8402a','#ef8a25','#b8452b'],how:'Grow a tree to full size',test:()=>S.trees.some(t=>t.size>=5)},
+ pine:{name:'Snowy Pine',trunk:'#3d2818',pine:1,ever:1,leaf:['#2f6b45','#245c3b','#2c5e3f','#2f5a45'],dark:['#1f4a30','#183f29','#1d432c','#204234'],how:'Reclaim 3 buildings',test:()=>S.blds.filter(b=>b.done).length>=3},
+ spirit:{name:'Spirit Tree',trunk:'#2c3a4a',ever:1,leaf:['#8ff5e4','#7ce8f2','#a6c8ff','#c7b6ff'],dark:['#4bc9c0','#3fb0d0','#6a8ee0','#8f7ae0'],glow:'#9ff3e6',how:'Reclaim the whole city',test:()=>S.won},
+ olive:{name:'Golden Olive',trunk:'#6b5a3e',ever:1,leaf:['#9fae7a','#8fa06c','#a3a777','#98a27f'],dark:['#6f7f52','#647548','#76794f','#6c7558'],dots:'#3b1f3f',dotR:2,glow:'#f2c14e',secret:1,how:'Secret code'}
+};
+const skin=(()=>{let d={};try{d=JSON.parse(localStorage.getItem('treesimulator-skins'))||{}}catch(e){}return{owned:new Set(['oak',...(d.owned||[])]),cur:d.cur||'oak'}})();
+function saveSkins(){try{localStorage.setItem('treesimulator-skins',JSON.stringify({owned:[...skin.owned],cur:skin.cur}))}catch(e){}}
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 const $=id=>document.getElementById(id);
 let S,soilImg,vw=0,vh=0,dpr=1,tool='root',paused=false,sel=null,drag=null,hover=null,cardDown=false;
@@ -220,6 +251,7 @@ function update(dt){
  accT+=dt;if(accT>=2){for(const k in acc){rate[k]=acc[k]/accT;acc[k]=0}accT=0;hud()}
 }
 function tick(d){
+ for(const k in SKINS){const k2=SKINS[k];if(k2.test&&!skin.owned.has(k)&&k2.test()){skin.owned.add(k);saveSkins();toast(`New tree skin unlocked: ${k2.name}! Open Skins to use it.`,'f')}}
  const L=light(),se=SEASONS[season()][1];
  // trees
  for(const t of S.trees){flow('s',1.4*t.size*L*se*(S.res.w>0?1:.3)*d);flow('w',-.12*t.size*d)}
@@ -387,15 +419,26 @@ function drawFungus(f,T,L){
  if(sel&&sel.o===f){ctx.strokeStyle='#f2c14e';ctx.lineWidth=2;ctx.beginPath();ctx.arc(f.x,f.y,28,0,7);ctx.stroke()}
 }
 function drawShrooms(f){for(let i=0;i<3;i++){const x=f.x-14+i*14,h=8+i%2*5;ctx.fillStyle='#e9dfc8';ctx.fillRect(x-1.5,SURF-h,3,h);ctx.fillStyle=['#c8763a','#d9a441','#b8613a'][i];ctx.beginPath();ctx.ellipse(x,SURF-h,7,4.5,0,Math.PI,0);ctx.fill()}}
-function drawTree(t,se,T){
- const s=t.size*(.6+.4*t.anim),h=30+s*26,cr=14+s*10,sw=Math.sin(T*1.1+t.x)*s*.8,x=t.x;
- ctx.strokeStyle='#4a3020';ctx.lineWidth=3+s*2;ctx.beginPath();ctx.moveTo(x,SURF);ctx.quadraticCurveTo(x+sw*.3,SURF-h/2,x+sw,SURF-h);ctx.stroke();
- const col=SEASONS[se][2],r=rng(t.x);
- if(se==3){ctx.strokeStyle='#4a3020';ctx.lineWidth=2;ctx.beginPath();for(let i=0;i<5;i++){const a=-Math.PI/2+(r()-.5)*2.2;ctx.moveTo(x+sw,SURF-h);ctx.lineTo(x+sw+Math.cos(a)*cr,SURF-h+Math.sin(a)*cr)}ctx.stroke()}
- const blobs=se==3?4:7+t.size*2;
- for(let i=0;i<blobs;i++){const a=r()*7,d=r()*cr*.6;ctx.fillStyle=i%2?col:lerpC(col.length==7?col:'#3f8f3a','#000000',.18);ctx.globalAlpha=se==3?.5:1;ctx.beginPath();ctx.arc(x+sw+Math.cos(a)*d,SURF-h-cr*.3+Math.sin(a)*d*.7,cr*(.5+r()*.35),0,7);ctx.fill()}
- ctx.globalAlpha=1;
- if(sel&&sel.o===t){ctx.strokeStyle='#f2c14e';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x+sw,SURF-h-cr*.3,cr+8,0,7);ctx.stroke()}
+function drawTree(t,se,T,g=ctx,preview=false){
+ const sk=SKINS[skin.cur]||SKINS.oak;
+ const s=t.size*(.6+.4*t.anim),h=30+s*26,cr=14+s*10,sw=preview?0:Math.sin(T*1.1+t.x)*s*.8,x=t.x;
+ const bare=se==3&&!sk.ever;
+ g.strokeStyle=sk.trunk;g.lineWidth=3+s*2;g.beginPath();g.moveTo(x,SURF);g.quadraticCurveTo(x+sw*.3,SURF-h/2,x+sw,SURF-h);g.stroke();
+ const col=sk.leaf?sk.leaf[se]:SEASONS[se][2],dark=sk.dark?sk.dark[se]:lerpC(col,'#000000',.18),r=rng(t.x);
+ if(bare){g.strokeStyle=sk.trunk;g.lineWidth=2;g.beginPath();for(let i=0;i<5;i++){const a=-Math.PI/2+(r()-.5)*2.2;g.moveTo(x+sw,SURF-h);g.lineTo(x+sw+Math.cos(a)*cr,SURF-h+Math.sin(a)*cr)}g.stroke()}
+ if(sk.glow){g.shadowColor=sk.glow;g.shadowBlur=14+Math.sin(T*2+t.x)*5}
+ if(sk.pine){// stacked triangles
+  const n=3+Math.min(2,t.size>>1),tw=cr*1.25,top=SURF-h-cr*1.5;
+  for(let i=0;i<n;i++){const y0=top+i*(h*.7+cr*1.5)/n*.85,w=tw*(.45+.55*(i+1)/n);g.fillStyle=i%2?col:dark;g.beginPath();g.moveTo(x+sw*(1-i/n*.3),y0-cr*.45);g.lineTo(x+sw-w,y0+cr*.75);g.lineTo(x+sw+w,y0+cr*.75);g.closePath();g.fill()}
+  if(se==3){g.fillStyle='rgba(255,255,255,.75)';g.beginPath();g.moveTo(x+sw,top-cr*.45);g.lineTo(x+sw-tw*.3,top+cr*.2);g.lineTo(x+sw+tw*.3,top+cr*.2);g.closePath();g.fill()}
+ }else{
+  const blobs=bare?4:7+t.size*2;
+  for(let i=0;i<blobs;i++){const a=r()*7,d=r()*cr*.6;g.fillStyle=i%2?col:dark;g.globalAlpha=bare?.5:1;g.beginPath();g.arc(x+sw+Math.cos(a)*d,SURF-h-cr*.3+Math.sin(a)*d*.7,cr*(.5+r()*.35),0,7);g.fill()}
+  g.globalAlpha=1;
+  if(sk.dots&&!bare){g.shadowBlur=0;const r2=rng(t.x+7);g.fillStyle=sk.dots;for(let i=0;i<4+t.size*3;i++){const a=r2()*7,d=r2()*cr*.9;g.beginPath();g.arc(x+sw+Math.cos(a)*d,SURF-h-cr*.3+Math.sin(a)*d*.7,sk.dotR+s*.3,0,7);g.fill()}}
+ }
+ g.shadowBlur=0;g.globalAlpha=1;
+ if(!preview&&sel&&sel.o===t){g.strokeStyle='#f2c14e';g.lineWidth=2;g.beginPath();g.arc(x+sw,SURF-h-cr*.3,cr+8,0,7);g.stroke()}
 }
 function drawRoots(L,T){
  ctx.lineCap='round';
@@ -454,6 +497,28 @@ $('tRoot').onclick=()=>setTool('root');$('tPlant').onclick=()=>setTool('plant');
 $('zIn').onclick=()=>zoomAt(1.2,vw/2,vh/2);$('zOut').onclick=()=>zoomAt(1/1.2,vw/2,vh/2);
 $('pause').onclick=()=>{paused=!paused;$('pause').firstChild.textContent=paused?'Resume':'Pause'};
 $('help').onclick=()=>{$('go').textContent='Back to the forest';$('fresh').classList.remove('hid');$('intro').classList.remove('hid')};
+
+/* ---------- skins menu ---------- */
+function renderSkins(){
+ const se=S?season():1;
+ $('skingrid').innerHTML='';
+ for(const k in SKINS){const sk=SKINS[k],own=skin.owned.has(k);
+  if(sk.secret&&!own)continue;
+  const b=document.createElement('button');b.className='skin'+(skin.cur==k?' on':'')+(own?'':' locked');b.type='button';
+  b.setAttribute('aria-pressed',skin.cur==k);if(!own)b.setAttribute('aria-disabled','true');
+  const c=document.createElement('canvas');c.width=220;c.height=220;b.append(c);
+  b.insertAdjacentHTML('beforeend',`<span>${sk.name}</span><small>${own?(skin.cur==k?'Using':'Tap to use'):'🔒 '+sk.how}</small>`);
+  const g=c.getContext('2d'),was=skin.cur;skin.cur=k;g.scale(220/180,220/180);g.translate(90,172-SURF);drawTree({x:0,size:2,anim:1},se==3&&!sk.ever?1:se,0,g,true);skin.cur=was;
+  b.onclick=()=>{if(!own)return;skin.cur=k;saveSkins();renderSkins()};
+  $('skingrid').append(b)}
+}
+$('skinsBtn').onclick=()=>{renderSkins();$('codeMsg').textContent='';$('skins').classList.remove('hid')};
+$('skinsDone').onclick=()=>$('skins').classList.add('hid');
+$('codeForm').onsubmit=e=>{e.preventDefault();const v=$('codeIn').value.trim().toUpperCase();$('codeIn').value='';
+ if(!v)return;
+ if(btoa(v)=='S0FMQU1BVEE='){const n=!skin.owned.has('olive');skin.owned.add('olive');skin.cur='olive';saveSkins();renderSkins();$('codeMsg').textContent=n?'Secret unlocked: Golden Olive! Your trees are wearing it now.':'You already have the Golden Olive. It is on now.'}
+ else $('codeMsg').textContent='That code does not do anything. Keep looking.';
+};
 
 /* ---------- calm background music (generated live, no files) ---------- */
 const Music=(()=>{
@@ -558,9 +623,9 @@ function endPtr(e){
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);drag=null});
 cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*.0012),e.clientX,e.clientY)},{passive:false});
 const keys=new Set();
-addEventListener('keydown',e=>{if(e.target.tagName=='BUTTON'&&(e.key==' '||e.key=='Enter'))return;keys.add(e.key.toLowerCase());
+addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;if(e.target.tagName=='BUTTON'&&(e.key==' '||e.key=='Enter'))return;keys.add(e.key.toLowerCase());
  if(e.key=='1')setTool('root');if(e.key=='2')setTool('plant');if(e.key==' '){e.preventDefault();$('pause').click()}
- if(e.key=='Escape'){sel=null;drag=null;renderCard()}if(e.key=='+'||e.key=='=')$('zIn').click();if(e.key=='-')$('zOut').click();if(e.key.toLowerCase()=='m'&&!e.repeat)Music.toggle()});
+ if(e.key=='Escape'){$('skins').classList.add('hid');sel=null;drag=null;renderCard()}if(e.key=='+'||e.key=='=')$('zIn').click();if(e.key=='-')$('zOut').click();if(e.key.toLowerCase()=='m'&&!e.repeat)Music.toggle()});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 
 /* ---------- loop, save ---------- */
