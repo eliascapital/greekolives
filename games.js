@@ -65,5 +65,14 @@ window.GAMES = [
     thumb: "img/wheelie.webp",
     blurb: "Pop a wheelie down a never-ending road and chain tricks into combos. Free Ride, Ride-Out, Police Chase and Obstacle Run, plus a garage full of bikes to buy.",
     controls: "Wheelie: Space/↑ · Brake: ↓/Shift · Speed: →/← · Tricks: letter keys · Auto balance: B · Auto combo: C · Garage: G"
+  },
+  {
+    id: "gladiator",
+    title: "Colosseum Clash",
+    by: "eliascapital",
+    url: "gladiator/",
+    thumb: "img/gladiator.webp",
+    blurb: "Bet pretend coins on random gladiator battles, or pick a gladiator, train up and fight rivals that get harder every time. 1v1 on the same computer or online.",
+    controls: "Move: WASD/arrows · Attack: J · Heavy: K · Special: L · Block: Shift · Dodge: Space · 1v1 on one keyboard: P1 WASD + F G H V B, P2 arrows + K L ; , . · Pause: Esc · Music: M"
   }
 ];
