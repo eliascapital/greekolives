@@ -45,8 +45,8 @@ window.GAMES = [
     by: "eliascapital",
     url: "snowballsiege/",
     thumb: "img/snowballsiege.webp",
-    blurb: "Skeletons are marching on your snow castle. Build forts, unlock new ones as you survive, and throw snowballs to last 20 waves, from Easy to Nightmare.",
-    controls: "Pick difficulty, skins or online CO-OP on the title screen · Build: 0-9 or click a fort (16 forts, more unlock by wave and kills) · Throw: click · Upgrade/sell: click a fort · Next wave: Space · Fast: F · Pause: P"
+    blurb: "Skeletons are marching on your snow castle. 20 maps, 16 forts, monthly boss events, skins and online co-op.",
+    controls: "Pick a map, boss event, co-op or skins in the main menu · Build: 0-9 or click a fort · Throw: click · Upgrade/sell: click a fort · Next wave: Space · Menu: Esc · Fast: F"
   },
   {
     id: "littleplanet",

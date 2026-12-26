@@ -56,6 +56,27 @@ button.go small{color:#5a3d00}
 #diffs button.on{background:#1f4f78;border-color:var(--ice)}
 #diffs small{color:var(--dim);font-size:8px;line-height:1.6}
 button.locked small{color:var(--dim)}
+body.inmenu #hud,body.inmenu #bar{display:none}
+#msg .box.wide{max-width:900px;width:100%;max-height:calc(100% - 10px);overflow:auto}
+#msg .box.menu{max-width:420px;width:100%}
+.box.menu .row{flex-direction:column;align-items:stretch}
+.box.menu .row button{font-size:13px;min-height:52px}
+.box.menu .row button small{font-size:8px}
+.tabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+.tabs button.on{background:#1f4f78;border-color:var(--ice)}
+.maps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.maps button{padding:6px;text-align:left;display:flex;flex-direction:column;gap:4px}
+.maps button.on{border-color:var(--gold);background:rgba(255,209,102,.12)}
+.maps canvas{position:static;width:100%;aspect-ratio:16/9;border-radius:6px;display:block}
+.maps small{color:var(--dim);font-size:8px;line-height:1.5}
+.medals{color:var(--gold);font-size:9px;letter-spacing:2px}
+.boss-card{display:flex;gap:14px;align-items:center;text-align:left;margin-bottom:12px;flex-wrap:wrap;justify-content:center}
+.boss-card canvas{position:static;width:150px;height:150px;background:radial-gradient(#2a3a5a,#0e1628);border-radius:12px;border:1px solid var(--line)}
+.boss-card ul{margin:6px 0;padding-left:16px;color:var(--dim);font-size:9px;line-height:1.8}
+.boss-card h3{margin:0;font-size:13px;font-weight:normal;color:var(--gold)}
+.stats{font-size:10px;line-height:2;color:var(--dim);text-align:left;margin:0 auto 12px;max-width:420px}
+.stats b{color:var(--ink);font-weight:normal}
+.st{font-family:"Segoe UI Symbol","Noto Sans Symbols 2","DejaVu Sans",sans-serif;font-size:1.35em;letter-spacing:1px;line-height:1}
 #banner{position:absolute;left:0;right:0;top:40%;text-align:center;font-size:20px;color:var(--gold);text-shadow:0 3px 0 #000;pointer-events:none;opacity:0;transition:opacity .4s}
 </style>
 </head>
@@ -69,6 +90,7 @@ button.locked small{color:var(--dim)}
     <span class="chip" id="kills">💀 <b>0</b></span>
     <span class="chip" id="diff">NORMAL</span>
     <span class="sp"></span>
+    <button id="menu" type="button" title="Menu (Esc)">☰ MENU</button>
     <button id="speed" type="button" title="Fast forward (F)">▶▶ x1</button>
     <button id="pause" type="button" title="Pause (P)">❚❚</button>
     <button id="sound" type="button" title="Sound (M)">♪ ON</button>
@@ -95,36 +117,134 @@ button.locked small{color:var(--dim)}
 "use strict";
 // ---------- Board ----------
 const COLS = 16, ROWS = 9, T = 60, W = COLS * T, H = ROWS * T;
-// Path waypoints in tile units (centers). Skeletons enter on the right and march to the castle on the left.
-const PATH = [[16.6, 1.5], [12.5, 1.5], [12.5, 6.5], [8.5, 6.5], [8.5, 2.5], [4.5, 2.5], [4.5, 6.5], [1.2, 6.5]];
-const blocked = [...Array(ROWS)].map(() => Array(COLS).fill(0)); // 1 path, 2 tree, 3 castle
-for (let i = 0; i < PATH.length - 1; i++) {
-  const [ax, ay] = PATH[i], [bx, by] = PATH[i + 1];
-  const steps = Math.ceil(Math.hypot(bx - ax, by - ay) * 4);
-  for (let s = 0; s <= steps; s++) {
-    const x = Math.floor(ax + (bx - ax) * s / steps), y = Math.floor(ay + (by - ay) * s / steps);
-    if (x >= 0 && x < COLS && y >= 0 && y < ROWS) blocked[y][x] = 1;
+// ---------- Maps ----------
+// Tile units, 16 x 9 board. Each path starts off the board and ends at the castle gate.
+// Tiers: 0 Easy, 1 Intermediate, 2 Hard, 3 Frozen Nightmare.
+const TIERS = ["EASY", "INTERMEDIATE", "HARD", "FROZEN NIGHTMARE"];
+const rockRows = (rows, skip = []) => { const r = []; for (const y of rows) for (let x = 0; x < 16; x++) if (!skip.some(([a, b]) => a === x && b === y)) r.push([x, y]); return r; };
+const MAPS = [
+  { id: "fields", name: "Frosty Fields", tier: 0, about: "The classic winding path. No surprises.",
+    paths: [[[16.6, 1.5], [12.5, 1.5], [12.5, 6.5], [8.5, 6.5], [8.5, 2.5], [4.5, 2.5], [4.5, 6.5], [1.2, 6.5]]],
+    trees: [[1, 0], [6, 0], [10, 4], [14, 8], [0, 3], [15, 4], [6, 8], [10, 8], [2, 1]] },
+  { id: "pineloop", name: "Pine Loop", tier: 0, about: "A long, lazy loop. You start with 35% more snow.", snow: 1.35,
+    paths: [[[16.6, 1.5], [2.5, 1.5], [2.5, 4.5], [13.5, 4.5], [13.5, 7.5], [1.2, 7.5]]] },
+  { id: "candy", name: "Candy Cane Lane", tier: 0, about: "Sweet ground: Gold Mines dig up double snow.", mineMul: 2,
+    paths: [[[16.6, 4.5], [13.5, 4.5], [13.5, 1.5], [9.5, 1.5], [9.5, 7.5], [5.5, 7.5], [5.5, 2.5], [1.2, 2.5]]] },
+  { id: "meadow", name: "Snowman Meadow", tier: 0, about: "Deep soft snow slows skeletons down by 10%.", speed: 0.9,
+    paths: [[[3.5, -0.6], [3.5, 3.5], [12.5, 3.5], [12.5, 7.5], [1.2, 7.5]]] },
+  { id: "rink", name: "Ice Rink", tier: 0, about: "Skeletons slide faster across the frozen rink in the middle.", ice: [[6, 1, 11, 4]],
+    paths: [[[16.6, 4.5], [11.5, 4.5], [11.5, 1.5], [6.5, 1.5], [6.5, 7.5], [1.2, 7.5]]] },
+
+  { id: "twin", name: "Twin Rivers", tier: 1, about: "Two paths that join right before your castle.",
+    paths: [[[16.6, 1.5], [8.5, 1.5], [8.5, 4.5], [1.2, 4.5]], [[16.6, 7.5], [8.5, 7.5], [8.5, 4.5], [1.2, 4.5]]] },
+  { id: "cross", name: "Frozen Crossroads", tier: 1, about: "The path crosses itself, and skeletons climb out of a grave halfway.", graves: [[0, 16.5]],
+    paths: [[[8.5, -0.6], [8.5, 6.5], [13.5, 6.5], [13.5, 3.5], [4.5, 3.5], [4.5, 7.5], [1.2, 7.5]]] },
+  { id: "glacier", name: "Glacier Pass", tier: 1, about: "A short, straight pass. Rocks leave few build spots, but skeletons trudge 20% slower.", speed: 0.8,
+    rocks: rockRows([0, 8]).concat(rockRows([1, 7]).filter(([x]) => x % 2 === 0)),
+    paths: [[[16.6, 4.5], [1.2, 4.5]]] },
+  { id: "bay", name: "Blizzard Bay", tier: 1, about: "Blizzards roll in every 30 seconds and slow your forts down.", storm: { every: 30, len: 7 },
+    paths: [[[16.6, 6.5], [11.5, 6.5], [11.5, 2.5], [5.5, 2.5], [5.5, 6.5], [1.2, 6.5]]] },
+  { id: "spiral", name: "Graveyard Spiral", tier: 1, about: "A long spiral to a castle in the middle, with graves along the way.", graves: [[0, 25], [0, 45]],
+    paths: [[[16.6, 0.5], [0.5, 0.5], [0.5, 8.5], [15.5, 8.5], [15.5, 2.5], [2.5, 2.5], [2.5, 6.5], [9.5, 6.5]]] },
+
+  { id: "avalanche", name: "Avalanche Ridge", tier: 2, about: "Avalanches freeze two of your forts every 25 seconds.", avalanche: { every: 25, n: 2 },
+    paths: [[[16.6, 2.5], [10.5, 2.5], [10.5, 6.5], [4.5, 6.5], [4.5, 2.5], [1.2, 2.5]]] },
+  { id: "whiteout", name: "Whiteout", tier: 2, about: "Thick fog: every fort's range is 25% shorter.", fog: 0.75,
+    paths: [[[16.6, 4.5], [12.5, 4.5], [12.5, 1.5], [7.5, 1.5], [7.5, 7.5], [3.5, 7.5], [3.5, 4.5], [1.2, 4.5]]] },
+  { id: "peaks", name: "Three Peaks", tier: 2, about: "Three paths. Skeletons split up and come from everywhere.",
+    paths: [[[16.6, 1.5], [6.5, 1.5], [6.5, 4.5], [1.2, 4.5]], [[16.6, 4.5], [1.2, 4.5]], [[16.6, 7.5], [6.5, 7.5], [6.5, 4.5], [1.2, 4.5]]] },
+  { id: "thinice", name: "Thin Ice Lake", tier: 2, about: "The whole path is ice and skeletons slide fast everywhere, but you start with 30% more snow.", iceAll: true, snow: 1.3,
+    paths: [[[16.6, 1.5], [12.5, 1.5], [12.5, 7.5], [6.5, 7.5], [6.5, 2.5], [1.2, 2.5]]] },
+  { id: "canyon", name: "Bone Canyon", tier: 2, about: "A narrow canyon with few build spots. Skeletons hurry and pour out of a grave.", speed: 1.1, graves: [[0, 8]],
+    rocks: rockRows([0, 1, 7, 8], [[4, 1], [8, 1], [12, 1], [7, 7], [13, 7], [3, 7]]),
+    paths: [[[16.6, 3.5], [10.5, 3.5], [10.5, 5.5], [5.5, 5.5], [5.5, 3.5], [1.2, 3.5]]] },
+
+  { id: "doorstep", name: "Lich's Doorstep", tier: 3, about: "A very short path. Skeletons are 15% faster and you earn 20% less snow.", speed: 1.15, income: 0.8, night: true,
+    paths: [[[16.6, 4.5], [9.5, 4.5], [9.5, 6.5], [1.2, 6.5]]] },
+  { id: "storm", name: "Eternal Storm", tier: 3, about: "Blizzards almost never stop, and fog shortens your range.", storm: { every: 16, len: 8 }, fog: 0.85, night: true,
+    paths: [[[16.6, 1.5], [13.5, 1.5], [13.5, 7.5], [9.5, 7.5], [9.5, 1.5], [5.5, 1.5], [5.5, 6.5], [1.2, 6.5]]] },
+  { id: "fourgraves", name: "Four Graves", tier: 3, about: "Skeletons rise from four graveyards at once, and snow is scarce.", income: 0.9, night: true,
+    paths: [[[10.5, -0.6], [10.5, 2.5], [5.5, 2.5], [5.5, 4.5], [1.2, 4.5]], [[10.5, 9.6], [10.5, 6.5], [5.5, 6.5], [5.5, 4.5], [1.2, 4.5]],
+            [[16.6, 1.5], [13.5, 1.5], [13.5, 4.5], [1.2, 4.5]], [[16.6, 7.5], [13.5, 7.5], [13.5, 4.5], [1.2, 4.5]]] },
+  { id: "blackice", name: "Black Ice", tier: 3, about: "All ice, avalanches, and it's too cold to throw snowballs yourself.", iceAll: true, avalanche: { every: 22, n: 2 }, noThrow: true, night: true,
+    paths: [[[16.6, 7.5], [3.5, 7.5], [3.5, 1.5], [12.5, 1.5], [12.5, 4.5], [1.2, 4.5]]] },
+  { id: "throne", name: "The Frozen Throne", tier: 3, about: "Everything at once: storms, avalanches, a grave, faster skeletons and less snow.",
+    storm: { every: 30, len: 6 }, avalanche: { every: 32, n: 2 }, graves: [[0, 12]], speed: 1.05, income: 0.9, night: true,
+    paths: [[[16.6, 4.5], [13.5, 4.5], [13.5, 0.5], [2.5, 0.5], [2.5, 8.5], [8.5, 8.5], [8.5, 6.6]]] }
+];
+const MAP_BY = Object.fromEntries(MAPS.map(m => [m.id, m]));
+function modText(m) {
+  const t = [];
+  if (m.paths.length > 1) t.push(m.paths.length + " paths");
+  if (m.speed > 1) t.push("fast skeletons"); else if (m.speed < 1) t.push("slow skeletons");
+  if (m.ice || m.iceAll) t.push("ice");
+  if (m.fog) t.push("fog");
+  if (m.storm) t.push("blizzards");
+  if (m.avalanche) t.push("avalanches");
+  if (m.graves) t.push("graves");
+  if (m.rocks) t.push("rocks");
+  if (m.noThrow) t.push("no throwing");
+  if (m.income < 1) t.push("less snow");
+  if (m.snow > 1 || m.mineMul) t.push("bonus snow");
+  return t.join(" · ") || "no special rules";
+}
+
+let MAP, PATHS, blocked, TREES, ROCKS, CASTLE, ICE;
+function buildPath(pts) {
+  const segs = []; let len = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    segs.push({ a, b, len: l, start: len }); len += l;
   }
+  return { pts, segs, len };
 }
-for (let y = 5; y < 8; y++) for (let x = 0; x < 2; x++) blocked[y][x] = 3;
-const TREES = [[1, 0], [6, 0], [10, 4], [14, 8], [0, 3], [15, 4], [6, 8], [10, 8], [2, 1]];
-for (const [x, y] of TREES) if (!blocked[y][x]) blocked[y][x] = 2;
-const segs = [];
-let pathLen = 0;
-for (let i = 0; i < PATH.length - 1; i++) {
-  const a = PATH[i], b = PATH[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  segs.push({ a, b, len, start: pathLen });
-  pathLen += len;
+function loadMap(id) {
+  MAP = MAP_BY[id] || MAPS[0];
+  PATHS = MAP.paths.map(buildPath);
+  blocked = [...Array(ROWS)].map(() => Array(COLS).fill(0)); // 1 path, 2 tree, 3 castle, 4 rock
+  ICE = new Set();
+  for (const P of PATHS) for (const s of P.segs) {
+    const steps = Math.ceil(s.len * 4);
+    for (let k = 0; k <= steps; k++) {
+      const x = Math.floor(s.a[0] + (s.b[0] - s.a[0]) * k / steps), y = Math.floor(s.a[1] + (s.b[1] - s.a[1]) * k / steps);
+      if (x >= 0 && x < COLS && y >= 0 && y < ROWS) {
+        blocked[y][x] = 1;
+        if (MAP.iceAll || (MAP.ice || []).some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)) ICE.add(x + "," + y);
+      }
+    }
+  }
+  const end = MAP.paths[0][MAP.paths[0].length - 1];
+  CASTLE = [end[0] * T, end[1] * T];
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++)
+    if ((x + 1) * T > CASTLE[0] - 55 && x * T < CASTLE[0] + 60 && (y + 1) * T > CASTLE[1] - 90 && y * T < CASTLE[1] + 50) blocked[y][x] = 3;
+  ROCKS = (MAP.rocks || []).filter(([x, y]) => !blocked[y][x]);
+  for (const [x, y] of ROCKS) blocked[y][x] = 4;
+  if (MAP.trees) TREES = MAP.trees.filter(([x, y]) => !blocked[y][x]);
+  else {
+    // Scatter a few pine trees on free tiles, the same way every time for a map.
+    let seed = [...MAP.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 2147483647 || 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    TREES = [];
+    for (let i = 0; i < 60 && TREES.length < 8; i++) {
+      const x = (rnd() * COLS) | 0, y = (rnd() * ROWS) | 0;
+      if (!blocked[y][x] && !TREES.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) < 2)) TREES.push([x, y]);
+    }
+  }
+  for (const [x, y] of TREES) blocked[y][x] = 2;
+  bg = null;
 }
-function pointAt(d) {
-  for (const s of segs) if (d <= s.start + s.len) {
+function pointAt(d, p = 0) {
+  const P = PATHS[p] || PATHS[0];
+  for (const s of P.segs) if (d <= s.start + s.len) {
     const k = (d - s.start) / s.len;
     return [(s.a[0] + (s.b[0] - s.a[0]) * k) * T, (s.a[1] + (s.b[1] - s.a[1]) * k) * T];
   }
-  const e = PATH[PATH.length - 1];
+  const e = P.pts[P.pts.length - 1];
   return [e[0] * T, e[1] * T];
 }
-const CASTLE = [1.1 * T, 6.5 * T];
+function onIce(f) { return ICE.size && ICE.has(Math.floor(f.x / T) + "," + Math.floor(f.y / T)); }
+function rangeOf(type, lvl) { return (TOWERS[type].range + (lvl - 1) * 0.35) * T * (MAP.fog || 1); }
+
 
 // ---------- Data ----------
 const TOWERS = {
@@ -148,7 +268,7 @@ const TOWERS = {
 const SND = { cata: 160, frost: 900, icicle: 1400, cocoa: 260, ballista: 200, archer: 1000, cannon: 90, hive: 1800, wizard: 500 };
 
 // ---------- Skins ----------
-function maxBest() { return Math.max(0, ...["snowballsiege-best", "snowballsiege-best-easy", "snowballsiege-best-hard", "snowballsiege-best-nightmare"].map(k => +localStorage.getItem(k) || 0)); }
+function maxBest() { let b = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("snowballsiege-best")) b = Math.max(b, +localStorage.getItem(k) || 0); } return b; }
 function lifeKills() { return +localStorage.getItem("snowballsiege-kills") || 0; }
 const SKINS = [
   { id: "classic",   name: "Classic",    ball: "#ffffff", edge: "#9bb6d3", hat: "#c0392b", flag: "#ff6b6b", req: "Free", ok: () => true },
@@ -193,16 +313,102 @@ function waveList(n) {
   // shuffle a little so waves mix, but keep giants last
   const g = list.filter(e => e.type === "giant"), rest = list.filter(e => e.type !== "giant");
   for (let i = rest.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [rest[i], rest[j]] = [rest[j], rest[i]]; }
-  return rest.concat(g);
+  const out = rest.concat(g);
+  if (GAME.mode === "boss" && n % 10 === 0) out.push({ type: "boss", gap: 2 });
+  return out;
+}
+
+// ---------- Boss events ----------
+// One boss is featured each calendar month. In a boss run it arrives every 10 rounds,
+// one star stronger each time (round 10 = 1 star ... round 50 = 5 stars). Elite is much harder.
+const BOSSES = [
+  { id: "lich", name: "The Frost Lich", map: "bay", bone: "#d9ecff", eye: "#7fe3ff", speed: 0.3, hp: 2000, size: 2.6,
+    powers: ["Freezes the forts closest to it", "Summons skeleton minions"], elitePower: "Freezes more forts, more often" },
+  { id: "colossus", name: "Grave Colossus", map: "fields", bone: "#c9bfae", eye: "#ff9a3d", speed: 0.24, hp: 4000, size: 3,
+    powers: ["Huge health and thick armor", "Breaks off Shield Knights and Bone Giants as it takes damage"], elitePower: "Slowly heals itself" },
+  { id: "dragon", name: "Bone Dragon", map: "twin", bone: "#ece6d2", eye: "#8dff6a", speed: 0.42, hp: 2000, size: 2.6,
+    powers: ["Can't be slowed, stunned or knocked back", "Dashes forward in bursts"], elitePower: "Its dashes scorch nearby forts frozen" },
+  { id: "wraith", name: "Wraith Queen", map: "whiteout", bone: "#e6dcff", eye: "#d49bff", speed: 0.32, hp: 1600, size: 2.6,
+    powers: ["Vanishes into a shroud where nothing can hit her", "Heals every time she reappears"], elitePower: "Heals twice as much" },
+  { id: "tyrant", name: "Necro Tyrant", map: "cross", bone: "#d6d0c4", eye: "#7dff8a", speed: 0.3, hp: 2200, size: 2.7,
+    powers: ["Protected by a bone shield that regrows", "Raises fallen skeletons back to life"], elitePower: "Bigger shield, raises more skeletons" }
+];
+const BOSS_BY = Object.fromEntries(BOSSES.map(b => [b.id, b]));
+const STAR_HP = [1, 3.5, 10, 24, 55];
+const BOSS_ROUNDS = 50;
+function monthIndex(d = new Date()) { return d.getFullYear() * 12 + d.getMonth(); }
+function featuredBoss() { return BOSSES[monthIndex() % BOSSES.length]; }
+function nextBoss() { return BOSSES[(monthIndex() + 1) % BOSSES.length]; }
+function daysLeft() { const n = new Date(), e = new Date(n.getFullYear(), n.getMonth() + 1, 1); return Math.max(1, Math.ceil((e - n) / 86400000)); }
+function bossKey(elite) { return "snowballsiege-boss-" + monthIndex() + "-" + (elite ? "elite" : "normal"); }
+function bossRecord(elite) { return +localStorage.getItem(bossKey(elite)) || 0; }
+function stars(n, of = 5) { return "★".repeat(n) + "☆".repeat(of - n); }
+// The pixel font has no star shapes, so stars get a font that does.
+function starsH(n) { return "<span class='st'>" + stars(n) + "</span>"; }
+
+function spawnBoss() {
+  const B = BOSS_BY[GAME.boss], D = DIFFS[diff], star = Math.min(5, S.wave / 10), elite = GAME.elite;
+  const hp = Math.round(B.hp * STAR_HP[star - 1] * (elite ? 2.5 : 1) * D.hp);
+  const f = { type: "boss", boss: B.id, star, elite, d: -0.3, p: 0, hp, max: hp, speed: B.speed * (1 + 0.04 * star), reward: 250 * star, dmg: 999,
+              size: B.size, armor: 2 + star + (elite ? 2 : 0), slow: 0, slowT: 0, burn: 0, burnT: 0, hit: 0, walk: 0, x: W + 60, y: 0, off: 0,
+              t1: 4, t2: 6, shroud: 0, dash: 0, shield: 0, maxShield: 0, next: 0.75, lastHit: 0, noSlow: B.id === "dragon" };
+  if (B.id === "tyrant") f.shield = f.maxShield = Math.round(hp * (elite ? 0.4 : 0.25));
+  S.foes.push(f); S.boss = f;
+  flash(B.name.toUpperCase() + " " + stars(star) + (elite ? " ELITE" : ""));
+  beep(70, 1.2, "sawtooth", 0.07, -30); shake = 10;
+}
+function freezeNear(f, n, time, color) {
+  const near = S.towers.filter(t => Math.hypot(t.x - f.x, t.y - f.y) < 3.6 * T).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y)).slice(0, n);
+  for (const t of near) { t.frozen = Math.max(t.frozen || 0, time); puff(t.x, t.y, color, 10); }
+  S.fx.push({ x: f.x, y: f.y - 30, vx: 0, vy: 0, life: 0.6, max: 0.6, ring: 3.6 * T, ringColor: color === "#ff7b2e" ? "255,123,46" : "127,227,255", grav: 0 });
+}
+function bossThink(f, dt) {
+  const st = f.star, el = f.elite;
+  f.t1 -= dt; f.t2 -= dt;
+  if (f.boss === "lich") {
+    if (f.t1 <= 0) { f.t1 = (9 - st * 0.7) * (el ? 0.7 : 1); freezeNear(f, 1 + st + (el ? 2 : 0), 2.2 + 0.3 * st, "#7fe3ff"); beep(1300, 0.4, "sine", 0.05, -900); }
+    if (f.t2 <= 0) { f.t2 = 10; for (let i = 0; i < 3 + st; i++) spawn("bones", { p: f.p, d: Math.max(0, f.d - 0.2 - i * 0.25) }); puff(f.x, f.y, "#7fe3ff", 16); }
+  } else if (f.boss === "colossus") {
+    while (f.hp / f.max <= f.next && f.next > 0) {
+      f.next -= 0.25;
+      for (let i = 0; i < 2 + st; i++) spawn("knight", { p: f.p, d: Math.max(0, f.d - 0.3 - i * 0.3) });
+      for (let i = 0; i < Math.floor(st / 2) + (el ? 1 : 0); i++) spawn("giant", { p: f.p, d: Math.max(0, f.d - 0.5 - i * 0.6) });
+      bonesFx(f.x, f.y - 30, 24); shake = 8; flash("THE COLOSSUS CRUMBLES!");
+    }
+    if (el) f.hp = Math.min(f.max, f.hp + f.max * 0.006 * dt);
+  } else if (f.boss === "dragon") {
+    f.dash = Math.max(0, f.dash - dt);
+    if (f.t1 <= 0) {
+      f.t1 = 7 - st * 0.5; f.dash = 1;
+      if (el) freezeNear(f, 1 + Math.ceil(st / 2), 2, "#ff7b2e");
+      beep(160, 0.5, "sawtooth", 0.05, 200);
+    }
+  } else if (f.boss === "wraith") {
+    if (f.shroud > 0) {
+      f.shroud -= dt;
+      if (f.shroud <= 0) { f.hp = Math.min(f.max, f.hp + f.max * (el ? 0.08 : 0.04)); puff(f.x, f.y - 30, "#d49bff", 20); beep(500, 0.3, "triangle", 0.05, 300); }
+    } else if (f.t1 <= 0) { f.t1 = 7; f.shroud = 2 + 0.4 * st; puff(f.x, f.y - 30, "#6b4a8a", 20); }
+  } else if (f.boss === "tyrant") {
+    if (S.time - f.lastHit > 4 && f.shield < f.maxShield) f.shield = Math.min(f.maxShield, f.shield + f.maxShield * 0.05 * dt);
+    if (f.t2 <= 0) {
+      f.t2 = el ? 6 : 9;
+      const pool = S.dead.filter(x => S.time - x.t < 8).slice(-(3 + st + (el ? 3 : 0)));
+      for (const x of pool) { spawn(x.type, { p: x.p, d: x.d }); puff(...pointAt(x.d, x.p), "#7dff8a", 8); }
+      S.dead = S.dead.filter(x => !pool.includes(x));
+      if (pool.length) { flash("THE DEAD RISE!"); beep(220, 0.5, "sawtooth", 0.05, -120); }
+    }
+  }
 }
 
 // ---------- State ----------
 let S;
+let GAME = { mode: "normal", map: MAP_BY[localStorage.getItem("snowballsiege-map")] ? localStorage.getItem("snowballsiege-map") : "fields", boss: null, elite: false };
 function reset() {
   bg = null;
   const D = DIFFS[diff];
-  best = +localStorage.getItem(bestKey()) || 0;
-  S = { snow: D.snow, lives: D.lives, wave: 0, kills: 0, towers: [], foes: [], shots: [], fx: [], queue: [], spawnT: 0,
+  best = GAME.mode === "boss" ? bossRecord(GAME.elite) : +localStorage.getItem(bestKey()) || 0;
+  S = { snow: Math.round(D.snow * (MAP.snow || 1)), lives: D.lives, wave: 0, kills: 0, spawnN: 0, dead: [], boss: null, bossLeak: false,
+        storm: 0, stormIn: MAP.storm ? MAP.storm.every : 0, avaIn: MAP.avalanche ? MAP.avalanche.every : 0, towers: [], foes: [], shots: [], fx: [], queue: [], spawnT: 0,
         inWave: false, build: null, sel: null, throwCD: [0, 0], over: false, won: false, endless: false, time: 0, nextId: 0,
         coop: NET.role === "host", skins: [skin().id, NET.guestSkin || "classic"] };
   setBuild(null); select(null); hud();
@@ -210,13 +416,15 @@ function reset() {
 let speed = 1, paused = false, sound = true;
 const NET = { heard: 0, lastPing: 0, role: null, peer: null, conn: null, sent: new WeakSet(), lastSnap: 0, endShown: false, guestSkin: null, hudKey: "" };
 let best = 0;
-function bestKey() { return diff === "normal" ? "snowballsiege-best" : "snowballsiege-best-" + diff; }
+function bestKey(m = MAP.id, d = diff) { return "snowballsiege-best-" + m + "-" + d; }
+function mapBest(m) { let b = 0; for (const d in DIFFS) b = Math.max(b, +localStorage.getItem(bestKey(m, d)) || 0); if (m === "fields") for (const k of ["snowballsiege-best", "snowballsiege-best-easy", "snowballsiege-best-hard", "snowballsiege-best-nightmare"]) b = Math.max(b, +localStorage.getItem(k) || 0); return b; }
+function mapWon(m, d) { return localStorage.getItem("snowballsiege-won-" + m + "-" + d) === "1"; }
 function unlocked(t) { const d = TOWERS[t]; return d.kills ? S.kills >= d.kills : !d.unlock || S.wave >= d.unlock; }
 function lockText(d) { return d.kills ? "💀 " + d.kills + " KILLS" : "WAVE " + d.unlock; }
 const flakes = [...Array(90)].map(() => ({ x: Math.random() * W, y: Math.random() * H, r: 0.8 + Math.random() * 2, v: 14 + Math.random() * 26, w: Math.random() * 6.28 }));
 
 // ---------- Canvas & scaling ----------
-const cv = document.getElementById("c"), ctx = cv.getContext("2d"), view = document.getElementById("view");
+const cv = document.getElementById("c"); let ctx = cv.getContext("2d"); const view = document.getElementById("view");
 let scale = 1;
 function fit() {
   const r = view.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -249,11 +457,11 @@ function beep(f, t = 0.08, type = "square", vol = 0.05, slide = 0) {
 const $ = id => document.getElementById(id);
 const info = $("info"), msg = $("msg"), banner = $("banner");
 function hud() {
-  $("wave").innerHTML = "WAVE <b>" + S.wave + "</b>" + (S.endless ? "" : "/" + LAST_WAVE);
+  $("wave").innerHTML = (GAME.mode === "boss" ? "ROUND <b>" : "WAVE <b>") + S.wave + "</b>" + (S.endless ? "" : "/" + (GAME.mode === "boss" ? BOSS_ROUNDS : LAST_WAVE));
   $("snow").innerHTML = "❄ <b>" + S.snow + "</b>";
   $("lives").innerHTML = "♥ <b>" + Math.max(0, S.lives) + "</b>";
-  $("best").innerHTML = "BEST <b>" + best + "</b>";
-  $("diff").textContent = DIFFS[diff].name;
+  $("best").innerHTML = GAME.mode === "boss" ? "BEST <b>" + starsH(best) + "</b>" : "BEST <b>" + best + "</b>";
+  $("diff").textContent = GAME.mode === "boss" ? (GAME.elite ? "ELITE BOSS" : "BOSS") : MAP.name.toUpperCase() + " · " + DIFFS[diff].name;
   $("kills").innerHTML = "💀 <b>" + S.kills + "</b>";
   for (const b of document.querySelectorAll("[data-t]")) {
     const t = b.dataset.t, d = TOWERS[t], open = unlocked(t), i = TOWER_KEYS.indexOf(t) + 1;
@@ -312,14 +520,99 @@ function sell(tw) {
 }
 function flash(text) {
   if (NET.role === "host") send({ t: "flash", text });
-  banner.textContent = text; banner.style.opacity = 1;
+  banner.textContent = "";
+  for (const part of String(text).split(/([★☆]+)/)) {
+    const sp = document.createElement("span"); sp.textContent = part; if (/[★☆]/.test(part)) sp.className = "st"; banner.appendChild(sp);
+  }
+  banner.style.opacity = 1;
   clearTimeout(flash.t); flash.t = setTimeout(() => banner.style.opacity = 0, 1600);
 }
+function toMenu() {
+  if (NET.role) { leave(); return; }
+  paused = false; $("pause").textContent = "❚❚";
+  GAME = { mode: "normal", map: GAME.mode === "normal" ? GAME.map : (localStorage.getItem("snowballsiege-map") || "fields"), boss: null, elite: false };
+  diff = DIFFS[localStorage.getItem("snowballsiege-diff")] ? localStorage.getItem("snowballsiege-diff") : "normal";
+  loadMap(GAME.map); reset(); titleScreen();
+}
+function startGame(cfg) {
+  GAME = Object.assign({}, cfg);
+  if (GAME.mode === "boss") { diff = "normal"; GAME.map = BOSS_BY[GAME.boss].map; }
+  loadMap(GAME.map); paused = false; $("pause").textContent = "❚❚";
+  msg.style.display = "none"; document.body.classList.remove("inmenu"); reset();
+}
 function titleScreen() {
-  showMsg("SNOWBALL<br>SIEGE", "The skeletons have risen from the frozen graveyard and are marching on your snow castle. Build forts, throw snowballs by clicking, and survive 20 waves. New forts unlock as you survive and as the bones pile up.",
-    [["PLAY", () => { msg.style.display = "none"; reset(); }, "go", "play"], ["SKINS", skinScreen, "", "skins"], ["CO-OP", coopScreen, "", "coop"]]);
+  document.body.classList.add("inmenu");
+  const B = featuredBoss();
+  showMsg("SNOWBALL<br>SIEGE", "The skeletons have risen from the frozen graveyard. Hold your snow castle!", [
+    ["PLAY", () => mapScreen(diffScreen), "go", "play"],
+    ["BOSS EVENT", bossScreen, "", "bossbtn"],
+    ["CO-OP", coopScreen, "", "coop"],
+    ["SKINS", skinScreen, "", "skins"],
+    ["STATS", statsScreen, "", "stats"],
+    ["SOUND: " + (sound ? "ON" : "OFF"), () => { toggleSound(); titleScreen(); }, "", "soundbtn"]
+  ], "menu");
+  $("bossbtn").innerHTML = "BOSS EVENT<small>" + B.name.toUpperCase() + " · " + daysLeft() + " DAYS LEFT</small>";
+}
+function mapScreen(next, tier) {
+  if (tier === undefined) tier = MAP_BY[GAME.map] ? MAP_BY[GAME.map].tier : 0;
+  showMsg("CHOOSE A MAP", "Every map plays differently. Harder maps add new rules.", [["BACK", titleScreen, "", "back"]], "wide");
+  const tabs = document.createElement("div"); tabs.className = "tabs";
+  TIERS.forEach((name, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = name; b.className = i === tier ? "on" : "";
+    b.onclick = () => mapScreen(next, i); tabs.appendChild(b);
+  });
+  const grid = document.createElement("div"); grid.className = "maps";
+  for (const m of MAPS.filter(m => m.tier === tier)) {
+    const b = document.createElement("button"); b.type = "button"; b.className = m.id === GAME.map ? "on" : ""; b.dataset.map = m.id;
+    const hi = mapBest(m.id), medals = Object.keys(DIFFS).map(d => mapWon(m.id, d) ? "◆" : "◇").join("");
+    b.appendChild(mapThumb(m));
+    b.insertAdjacentHTML("beforeend", "<span>" + m.name.toUpperCase() + "</span><small>" + modText(m) + "</small><span class='medals' title='Wins on Easy, Normal, Hard, Nightmare'>" + medals + (hi ? " · BEST " + hi : "") + "</span>");
+    b.onclick = () => { GAME.map = m.id; localStorage.setItem("snowballsiege-map", m.id); loadMap(m.id); next(); };
+    grid.appendChild(b);
+  }
+  const row = msg.querySelector(".row"); row.before(tabs); row.before(grid);
+}
+function diffScreen() {
+  const m = MAP_BY[GAME.map];
+  showMsg(m.name.toUpperCase(), TIERS[m.tier] + " MAP · " + m.about, [
+    ["START", () => startGame({ mode: "normal", map: m.id }), "go", "start"], ["CHANGE MAP", () => mapScreen(diffScreen), "", "changemap"], ["BACK", titleScreen, "", "back"]]);
   const box = document.createElement("div"); box.id = "diffs";
   msg.querySelector(".row").before(box); diffPicker(box);
+}
+function bossPortrait(B, elite) {
+  const c = document.createElement("canvas"); c.width = 300; c.height = 300;
+  const old = ctx; ctx = c.getContext("2d");
+  const keepS = S; S = Object.assign({}, S, { time: performance.now() / 1000 });
+  try { ctx.translate(150, 210); ctx.scale(2.2, 2.2); drawFoe({ type: "boss", boss: B.id, x: 0, y: 0, size: 2.6, walk: 0, hit: 0, slow: 0, burnT: 0, hp: 1, max: 1, star: 5, elite, shield: 0, shroud: 0, dash: 0 }); }
+  finally { ctx = old; S = keepS; }
+  return c;
+}
+function bossScreen() {
+  const B = featuredBoss(), m = MAP_BY[B.map];
+  showMsg("BOSS EVENT", "This month's boss shows up every 10 rounds on " + m.name + ", one star stronger each time. Beat the 5-star boss on round 50 to win. If it reaches your castle, you lose. New boss in " + daysLeft() + " days: next up is " + nextBoss().name + ".", [
+    ["NORMAL", () => startGame({ mode: "boss", boss: B.id, elite: false }), "go", "normal"],
+    ["ELITE", () => startGame({ mode: "boss", boss: B.id, elite: true }), "", "elite"],
+    ["BACK", titleScreen, "", "back"]], "wide");
+  const card = document.createElement("div"); card.className = "boss-card";
+  card.appendChild(bossPortrait(B, false));
+  card.insertAdjacentHTML("beforeend", "<div><h3>" + B.name.toUpperCase() + "</h3><ul>" + B.powers.map(x => "<li>" + x + "</li>").join("") +
+    "<li>Elite: " + B.elitePower + ", much more health</li></ul><div class='stats'>Normal best: <b>" + starsH(bossRecord(false)) + "</b><br>Elite best: <b>" + starsH(bossRecord(true)) + "</b></div></div>");
+  msg.querySelector(".row").before(card);
+  $("normal").innerHTML = "NORMAL<small>BEST " + starsH(bossRecord(false)) + "</small>";
+  $("elite").innerHTML = "ELITE<small>BEST " + starsH(bossRecord(true)) + "</small>";
+}
+function statsScreen() {
+  const wins = MAPS.reduce((n, m) => n + Object.keys(DIFFS).filter(d => mapWon(m.id, d)).length, 0);
+  const bosses = BOSSES.map(B => B.name + ": <b>" + starsH(+localStorage.getItem("snowballsiege-bossbest-" + B.id + "-normal") || 0) + "</b> / elite <b>" + starsH(+localStorage.getItem("snowballsiege-bossbest-" + B.id + "-elite") || 0) + "</b>").join("<br>");
+  showMsg("STATS", "", [["BACK", titleScreen, "go", "back"]]);
+  msg.querySelector("p").outerHTML = "<div class='stats'>Skeletons defeated: <b>" + lifeKills().toLocaleString() + "</b><br>Best wave anywhere: <b>" + maxBest() + "</b><br>Map wins: <b>" + wins + " / " + MAPS.length * 4 + "</b><br>Skins unlocked: <b>" + SKINS.filter(k => k.ok()).length + " / " + SKINS.length + "</b><br><br>" + bosses + "</div>";
+}
+function pauseMenu() {
+  if (NET.role === "guest") { showMsg("MENU", "You're playing co-op. The host controls pausing.", [["RESUME", () => { msg.style.display = "none"; }, "go", "resume"], ["LEAVE GAME", leave, "", "leave"]]); return; }
+  showMsg("PAUSED", (GAME.mode === "boss" ? BOSS_BY[GAME.boss].name + (GAME.elite ? " (Elite)" : "") + " · round " : MAP.name + " · " + DIFFS[diff].name + " · wave ") + S.wave, [
+    ["RESUME", () => { msg.style.display = "none"; }, "go", "resume"],
+    ["RESTART", () => startGame(GAME), "", "restart"],
+    ["MAIN MENU", toMenu, "", "mainmenu"]], "menu");
 }
 function skinScreen() {
   showMsg("SKINS", "Skins change your snowballs, your Snow Fort throwers' hats and your castle flag.", [["BACK", titleScreen, "go", "back"]]);
@@ -350,9 +643,9 @@ function skinScreen() {
   $("codego").onclick = go;
   $("codein").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
 }
-function showMsg(title, body, buttons) {
+function showMsg(title, body, buttons, cls) {
   if (NET.role === "host" && /CASTLE/.test(title)) send({ t: "end", title, body });
-  msg.innerHTML = "<div class='box'><h2>" + title + "</h2><p>" + body + "</p><div class='row'></div></div>";
+  msg.innerHTML = "<div class='box" + (cls ? " " + cls : "") + "'><h2>" + title + "</h2><p>" + body + "</p><div class='row'></div></div>";
   const row = msg.querySelector(".row");
   for (const [label, fn, cls, id] of buttons) {
     const b = document.createElement("button");
@@ -365,10 +658,12 @@ function showMsg(title, body, buttons) {
 function startWave() {
   if (NET.role === "guest") { if (!S.inWave) send({ t: "wave" }); return; }
   if (S.inWave || S.over) return;
+  if (GAME.mode === "boss" && S.wave >= BOSS_ROUNDS) return;
   S.wave++;
   S.queue = waveList(S.wave); S.spawnT = 0.5; S.inWave = true;
   const fresh = TOWER_KEYS.find(t => TOWERS[t].unlock === S.wave);
   if (fresh) { flash("NEW: " + TOWERS[fresh].name.toUpperCase() + "!"); beep(660, 0.3, "triangle", 0.06, 400); }
+  else if (GAME.mode === "boss" && S.wave % 10 === 0) flash("BOSS ROUND! " + stars(S.wave / 10));
   else if (S.wave % 5 === 0) flash("BONE GIANT INCOMING!"); else flash("WAVE " + S.wave);
   beep(180, 0.25, "sawtooth", 0.05, -60);
   hud();
@@ -398,6 +693,7 @@ cv.addEventListener("pointerdown", e => {
   if (here) { select(S.sel && S.sel.id === here.id ? null : here); return; }
   select(null);
   // Throw a snowball yourself from the castle.
+  if (MAP.noThrow) { if (!S.noThrowSaid) { S.noThrowSaid = true; flash("TOO COLD TO THROW HERE"); } return; }
   if (NET.role === "guest") { if (S.throwCD[1] <= 0) { S.throwCD[1] = 0.32; send({ t: "throw", x, y }); beep(700, 0.05, "square", 0.03, -300); } }
   else if (doThrow(x, y, 0)) beep(700, 0.05, "square", 0.03, -300);
 });
@@ -410,7 +706,7 @@ function doBuild(type, tx, ty, owner) {
   hud(); return true;
 }
 function doThrow(x, y, owner) {
-  if (S.throwCD[owner] > 0) return false;
+  if (S.throwCD[owner] > 0 || MAP.noThrow) return false;
   S.throwCD[owner] = 0.32;
   shoot(CASTLE[0] + 10, CASTLE[1] - 50 + owner * 30, x, y, { dmg: 7, speed: 11, r: 6, color: "#ffffff", manual: true, skin: true, owner });
   return true;
@@ -421,7 +717,7 @@ addEventListener("keydown", e => {
   const k = e.key.toLowerCase();
   if (k.length === 1 && k >= "0" && k <= "9") setBuild(TOWER_KEYS[k === "0" ? 9 : +k - 1]);
   else if (k === " ") { e.preventDefault(); if (msg.style.display === "none") startWave(); }
-  else if (k === "escape") { setBuild(null); select(null); S.build = null; hud(); }
+  else if (k === "escape") { if (S.build || S.sel) { S.build = null; select(null); hud(); } else if (msg.style.display === "none") pauseMenu(); }
   else if (k === "f") toggleSpeed();
   else if (k === "p") togglePause();
   else if (k === "m") toggleSound();
@@ -438,8 +734,8 @@ function diffPicker(box) {
   for (const k in DIFFS) {
     const b = document.createElement("button");
     b.type = "button"; b.className = k === diff ? "on" : "";
-    const hi = +localStorage.getItem(k === "normal" ? "snowballsiege-best" : "snowballsiege-best-" + k) || 0;
-    b.innerHTML = DIFFS[k].name + "<small>" + DIFFS[k].about + (hi ? " · best " + hi : "") + "</small>";
+    const hi = +localStorage.getItem(bestKey(GAME.map, k)) || 0;
+    b.innerHTML = DIFFS[k].name + (mapWon(GAME.map, k) ? " ◆" : "") + "<small>" + DIFFS[k].about + (hi ? " · best " + hi : "") + "</small>";
     b.onclick = () => { diff = k; localStorage.setItem("snowballsiege-diff", k); diffPicker(box); };
     box.appendChild(b);
   }
@@ -449,7 +745,7 @@ $("next").onclick = startWave;
 function toggleSpeed() { if (NET.role === "guest") return send({ t: "speed" }); speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $("speed").textContent = "▶▶ x" + speed; }
 function togglePause() { if (NET.role === "guest") return send({ t: "pause" }); paused = !paused; $("pause").textContent = paused ? "▶" : "❚❚"; if (paused) flash("PAUSED"); }
 function toggleSound() { sound = !sound; $("sound").textContent = sound ? "♪ ON" : "♪ OFF"; }
-$("speed").onclick = toggleSpeed; $("pause").onclick = togglePause; $("sound").onclick = toggleSound;
+$("speed").onclick = toggleSpeed; $("menu").onclick = () => { if (msg.style.display === "none") pauseMenu(); }; $("pause").onclick = togglePause; $("sound").onclick = toggleSound;
 
 
 // ---------- Simulation ----------
@@ -476,16 +772,19 @@ function zap(tw, target, n, dmg, purple) {
   for (let i = 0; i < n && cur; i++) {
     hit.add(cur); pts.push([cur.x, cur.y - 14 * cur.size]); hurt(cur, dmg, { pierce: true });
     let next = null, nd = 1.8 * T;
-    for (const f of S.foes) if (!hit.has(f) && !f.dead) { const dd = Math.hypot(f.x - cur.x, f.y - cur.y); if (dd < nd) { nd = dd; next = f; } }
+    for (const f of S.foes) if (!hit.has(f) && !f.dead && !(f.shroud > 0)) { const dd = Math.hypot(f.x - cur.x, f.y - cur.y); if (dd < nd) { nd = dd; next = f; } }
     cur = next;
   }
   S.fx.push({ x: 0, y: 0, vx: 0, vy: 0, life: 0.25, max: 0.25, beam: pts, purple, grav: 0 });
   beep(purple ? 300 : 1500, 0.08, purple ? "sawtooth" : "sine", 0.025, 600);
 }
 function hurt(f, dmg, o = {}) {
-  const real = o.raw ? dmg : Math.max(1, dmg - (o.pierce ? 0 : f.armor || 0));
+  if (f.shroud > 0 || f.dead) return;
+  let real = o.raw ? dmg : Math.max(1, dmg - (o.pierce ? 0 : f.armor || 0));
+  if (f.shield > 0) { const a = Math.min(f.shield, real); f.shield -= a; real -= a; }
+  f.lastHit = S.time;
   f.hp -= real; if (!o.raw) f.hit = 0.12;
-  if (o.slow) { f.slow = Math.max(f.slow, o.slow); f.slowT = Math.max(f.slowT, o.slowTime); }
+  if (o.slow && !f.noSlow) { const sl = f.boss ? Math.min(0.5, o.slow) : o.slow; f.slow = Math.max(f.slow, sl); f.slowT = Math.max(f.slowT, o.slowTime); }
   if (o.burn) { f.burn = Math.max(f.burn, o.burn); f.burnT = 3; }
   if (f.hp <= 0 && !f.dead) {
     f.dead = true; S.snow += f.reward; S.kills++; localStorage.setItem("snowballsiege-kills", lifeKills() + 1);
@@ -493,12 +792,31 @@ function hurt(f, dmg, o = {}) {
     if (got) { flash("NEW: " + TOWERS[got].name.toUpperCase() + "!"); beep(660, 0.3, "triangle", 0.06, 400); } bonesFx(f.x, f.y - 10, f.type === "giant" ? 20 : 7);
     beep(f.type === "giant" ? 90 : 220, f.type === "giant" ? 0.5 : 0.09, "sawtooth", 0.05, -100);
     S.fx.push({ x: f.x, y: f.y - 24, vx: 0, vy: -40, life: 0.8, max: 0.8, text: "+" + f.reward });
+    if (f.boss) {
+      S.boss = null; bonesFx(f.x, f.y - 30, 40); shake = 14;
+      const key = bossKey(f.elite); if (f.star > (+localStorage.getItem(key) || 0)) localStorage.setItem(key, f.star);
+      const ek = "snowballsiege-bossbest-" + f.boss + "-" + (f.elite ? "elite" : "normal"); if (f.star > (+localStorage.getItem(ek) || 0)) localStorage.setItem(ek, f.star);
+      best = Math.max(best, f.star);
+      flash(BOSS_BY[f.boss].name.toUpperCase() + " " + stars(f.star) + " DEFEATED!");
+      beep(330, 0.8, "triangle", 0.07, 330);
+    } else S.dead.push({ type: f.type, p: f.p, d: Math.max(0, f.d), t: S.time });
     hud();
   }
 }
-function spawn(type) {
-  const D = DIFFS[diff], d = FOES[type], mul = D.hp * Math.pow(D.growth, S.wave - 1);
-  S.foes.push({ type, d: -0.3, hp: Math.round(d.hp * mul), max: Math.round(d.hp * mul), speed: d.speed, reward: Math.max(1, Math.round(d.reward * D.reward)), dmg: d.dmg,
+function spawn(type, o = {}) {
+  if (type === "boss") return spawnBoss();
+  const D = DIFFS[diff], d = FOES[type], n = Math.max(1, S.wave);
+  // Steep growth up to round 20, gentler after that so 50-round boss runs stay playable.
+  const mul = D.hp * Math.pow(D.growth, Math.min(n, 20) - 1) * Math.pow(1.08, Math.max(0, n - 20));
+  let p = o.p, dist = o.d;
+  if (p === undefined) {
+    p = S.spawnN++ % PATHS.length; dist = -0.3;
+    if (MAP.graves && Math.random() < 0.25) {
+      const g = MAP.graves[(Math.random() * MAP.graves.length) | 0]; p = g[0]; dist = g[1];
+      const [gx, gy] = pointAt(dist, p); puff(gx, gy, "#8a7f6a", 8);
+    }
+  }
+  S.foes.push({ type, p, d: dist, hp: Math.round(d.hp * mul), max: Math.round(d.hp * mul), speed: d.speed, reward: Math.max(1, Math.round(d.reward * D.reward)), dmg: d.dmg,
                 size: d.size, armor: d.armor ? d.armor + D.armor + Math.floor(S.wave / 6) : 0, slow: 0, slowT: 0, burn: 0, burnT: 0, hit: 0, walk: Math.random() * 6, x: W + 30, y: 1.5 * T, off: (Math.random() - 0.5) * 16 });
 }
 function step(dt) {
@@ -509,6 +827,17 @@ function step(dt) {
     S.spawnT -= dt;
     if (S.spawnT <= 0) { const e = S.queue.shift(); spawn(e.type); S.spawnT = e.gap; }
   }
+  // map events
+  if (MAP.storm && S.inWave) {
+    if (S.storm > 0) S.storm -= dt;
+    else if ((S.stormIn -= dt) <= 0) { S.storm = MAP.storm.len; S.stormIn = MAP.storm.every; flash("BLIZZARD! FORTS SLOW DOWN"); beep(120, 1, "sawtooth", 0.03, 40); }
+  }
+  if (MAP.avalanche && S.inWave && S.towers.length && (S.avaIn -= dt) <= 0) {
+    S.avaIn = MAP.avalanche.every;
+    const pick = S.towers.filter(t => !TOWERS[t.type].income).sort(() => Math.random() - 0.5).slice(0, MAP.avalanche.n);
+    for (const t of pick) { t.frozen = 5; puff(t.x, t.y - 10, "#ffffff", 18); }
+    if (pick.length) { flash("AVALANCHE!"); shake = 10; beep(80, 0.8, "sawtooth", 0.06, -40); }
+  }
   // skeletons
   for (const f of S.foes) {
     if (f.slowT > 0) { f.slowT -= dt; if (f.slowT <= 0) f.slow = 0; }
@@ -517,12 +846,14 @@ function step(dt) {
       if (Math.random() < dt * 8) S.fx.push({ x: f.x + (Math.random() - 0.5) * 10, y: f.y - 20 * f.size, vx: 0, vy: -30, life: 0.5, max: 0.5, color: "rgba(255,255,255,.7)", r: 3, grav: -20 });
       if (f.dead) continue;
     }
-    const sp = f.speed * (1 - f.slow);
+    if (f.boss) bossThink(f, dt);
+    const sp = f.speed * (1 - f.slow) * (MAP.speed || 1) * (onIce(f) ? 1.4 : 1) * (f.dash > 0 ? 4 : 1);
     f.d += sp * dt; f.walk += sp * dt * 7; f.hit -= dt;
-    const [x, y] = pointAt(f.d);
+    const [x, y] = pointAt(f.d, f.p);
     f.x = x; f.y = y + f.off * 0.5;
-    if (f.d >= pathLen && !f.dead) {
+    if (f.d >= PATHS[f.p].len && !f.dead) {
       f.dead = true; f.escaped = true; S.lives -= f.dmg;
+      if (f.boss) { S.lives = 0; S.bossLeak = true; S.boss = null; }
       puff(CASTLE[0], CASTLE[1] - 30, "#ff6b6b", 10); beep(120, 0.25, "square", 0.06, -60);
       shake = 8; hud();
     }
@@ -530,15 +861,17 @@ function step(dt) {
   S.foes = S.foes.filter(f => !f.dead);
   // forts
   for (const tw of S.towers) {
-    const d = TOWERS[tw.type], lv = tw.lvl, range = (d.range + (lv - 1) * 0.35) * T;
-    tw.cd -= dt; tw.kick = Math.max(0, tw.kick - dt * 4); tw.beam = null;
+    const d = TOWERS[tw.type], lv = tw.lvl, range = rangeOf(tw.type, lv);
+    tw.cd -= dt * (S.storm > 0 ? 0.55 : 1); tw.kick = Math.max(0, tw.kick - dt * 4); tw.beam = null;
+    if (tw.frozen > 0) { tw.frozen -= dt; continue; }
     if (d.income) continue;
-    let target = null, bestD = -1;
-    for (const f of S.foes) if (Math.hypot(f.x - tw.x, f.y - tw.y) <= range && f.d > bestD) { bestD = f.d; target = f; }
+    // aim at the skeleton closest to the castle
+    let target = null, bestD = 1e9;
+    for (const f of S.foes) if (!(f.shroud > 0) && Math.hypot(f.x - tw.x, f.y - tw.y) <= range) { const left = PATHS[f.p].len - f.d; if (left < bestD) { bestD = left; target = f; } }
     if (target) {
       // lead the target a little
       const lead = Math.hypot(target.x - tw.x, target.y - tw.y) / ((d.speed || 10) * T);
-      const [px, py] = pointAt(target.d + target.speed * (1 - target.slow) * lead);
+      const [px, py] = pointAt(target.d + target.speed * (1 - target.slow) * lead, target.p);
       tw.aim = Math.atan2(py - tw.y, px - tw.x);
       if (d.laser) {
         if (tw.laserOn !== target) { tw.laserOn = target; tw.heat = 0; }
@@ -549,7 +882,7 @@ function step(dt) {
       } else if (tw.cd <= 0 && d.melee) {
         tw.cd = d.rate / (1 + (lv - 1) * 0.25); tw.kick = 1;
         hurt(target, Math.round(d.dmg * (1 + (lv - 1) * 0.6)));
-        target.d = Math.max(0, target.d - (target.type === "giant" ? 0.12 : d.knock + (lv - 1) * 0.15));
+        target.d = Math.max(0, target.d - (target.boss ? (target.noSlow ? 0 : 0.05) : target.type === "giant" ? 0.12 : d.knock + (lv - 1) * 0.15));
         puff(target.x, target.y - 12, "#ffffff", 8); shake = Math.max(shake, 2);
         beep(110, 0.1, "square", 0.05, -40);
       } else if (tw.cd <= 0 && (d.chain || (d.wizard && Math.random() < 1 / 3))) {
@@ -558,7 +891,7 @@ function step(dt) {
       } else if (tw.cd <= 0 && d.pulse) {
         tw.cd = d.rate / (1 + (lv - 1) * 0.25); tw.kick = 1;
         const dmg = Math.round(d.dmg * (1 + (lv - 1) * 0.6));
-        for (const f of S.foes) if (Math.hypot(f.x - tw.x, f.y - tw.y) <= range) hurt(f, dmg, { slow: Math.min(1, d.slow + (lv - 1) * 0.07), slowTime: d.slowTime });
+        for (const f of S.foes) if (!(f.shroud > 0) && Math.hypot(f.x - tw.x, f.y - tw.y) <= range) hurt(f, dmg, { slow: Math.min(1, d.slow + (lv - 1) * 0.07), slowTime: d.slowTime });
         S.fx.push({ x: tw.x, y: tw.y, vx: 0, vy: 0, life: 0.45, max: 0.45, ring: range, ringColor: d.ring, grav: 0 });
         if (d.ring) beep(880, 0.5, "sine", 0.04, -10); else beep(1200, 0.12, "sine", 0.02, -900);
       } else if (tw.cd <= 0) {
@@ -580,23 +913,23 @@ function step(dt) {
   // snowballs
   for (const s of S.shots) {
     if (s.homing) {
-      if (s.homing.dead) { let nd = 1e9; s.homing = null; for (const f of S.foes) { const dd = Math.hypot(f.x - s.x, f.y - s.y); if (dd < nd) { nd = dd; s.homing = f; } } }
+      if (s.homing.dead) { let nd = 1e9; s.homing = null; for (const f of S.foes) { if (f.shroud > 0) continue; const dd = Math.hypot(f.x - s.x, f.y - s.y); if (dd < nd) { nd = dd; s.homing = f; } } }
       if (s.homing) { const a = Math.atan2(s.homing.y - 14 * s.homing.size - s.y, s.homing.x - s.x), sp = s.speed * T; s.vx += (Math.cos(a) * sp - s.vx) * Math.min(1, dt * 6); s.vy += (Math.sin(a) * sp - s.vy) * Math.min(1, dt * 6); }
     }
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     if (s.splash || s.arc) {
       if (s.life <= 0) {
-        for (const f of S.foes) if (Math.hypot(f.x - s.x, f.y - s.y) <= s.splash) hurt(f, s.dmg);
+        for (const f of S.foes) if (Math.hypot(f.x - s.x, f.y - s.y) <= s.splash + (f.size - 1) * 14) hurt(f, s.dmg);
         puff(s.x, s.y, s.look === "bomb" ? "#ffb347" : "#ffffff", 18); if (s.look === "bomb") puff(s.x, s.y, "#555", 8); shake = Math.max(shake, 3); s.done = true;
       }
       continue;
     }
     if (s.line) {
-      for (const f of S.foes) if (!f.dead && !s.hits.has(f) && Math.hypot(f.x - s.x, f.y - 14 * f.size - s.y) < 14 * f.size + s.r + 4) {
+      for (const f of S.foes) if (!f.dead && !(f.shroud > 0) && !s.hits.has(f) && Math.hypot(f.x - s.x, f.y - 14 * f.size - s.y) < 14 * f.size + s.r + 4) {
         s.hits.add(f); hurt(f, s.dmg, s); bonesFx(s.x, s.y, 1);
       }
     } else for (const f of S.foes) {
-      if (!f.dead && Math.hypot(f.x - s.x, f.y - 14 * f.size - s.y) < 14 * f.size + s.r) {
+      if (!f.dead && !(f.shroud > 0) && Math.hypot(f.x - s.x, f.y - 14 * f.size - s.y) < 14 * f.size + s.r) {
         hurt(f, s.dmg, s); puff(s.x, s.y, s.color, 6); s.done = true; break;
       }
     }
@@ -609,25 +942,35 @@ function step(dt) {
   // wave end
   if (S.inWave && !S.queue.length && !S.foes.length) {
     S.inWave = false;
-    const bonus = 15 + S.wave * 3; S.snow += bonus;
+    const bonus = Math.round((15 + S.wave * 3) * (MAP.income || 1)); S.snow += bonus;
+    S.storm = 0;
     for (const tw of S.towers) if (TOWERS[tw.type].income) {
-      const g = TOWERS[tw.type].income * tw.lvl; S.snow += g;
+      const g = Math.round(TOWERS[tw.type].income * tw.lvl * (MAP.mineMul || 1) * (MAP.income || 1)); S.snow += g;
       S.fx.push({ x: tw.x, y: tw.y - 26, vx: 0, vy: -30, life: 1.2, max: 1.2, text: "+" + g, grav: 0 });
     }
-    if (S.wave > best) { best = S.wave; localStorage.setItem(bestKey(), best); }
-    if (S.wave === LAST_WAVE && !S.endless) {
+    if (GAME.mode === "normal" && S.wave > best) { best = S.wave; localStorage.setItem(bestKey(), best); }
+    if (GAME.mode === "boss" && S.wave >= BOSS_ROUNDS) {
+      S.won = true; S.over = true;
+      const B = BOSS_BY[GAME.boss];
+      showMsg("BOSS<br>DEFEATED!", "You beat the " + B.name + " at 5 stars" + (GAME.elite ? " on ELITE. That's the hardest fight in the game!" : ". Try ELITE if you dare."), [
+        ["PLAY AGAIN", () => startGame(GAME), "go", "again"], ["MAIN MENU", toMenu, "", "mainmenu"]]);
+    } else if (GAME.mode === "normal" && S.wave === LAST_WAVE && !S.endless) {
       S.won = true;
+      localStorage.setItem("snowballsiege-won-" + MAP.id + "-" + diff, "1");
       if (diff === "hard" || diff === "nightmare") localStorage.setItem("snowballsiege-won-hard", "1");
       showMsg("THE CASTLE<br>STANDS!", "You held off all " + LAST_WAVE + " waves of skeletons on " + DIFFS[diff].name + ". Keep going in endless mode to see how long you last?", [
-        ["ENDLESS", () => { msg.style.display = "none"; S.endless = true; hud(); }, "go"], ["NEW GAME", () => { msg.style.display = "none"; reset(); }], ["CHANGE DIFFICULTY", titleScreen]]);
+        ["ENDLESS", () => { msg.style.display = "none"; S.endless = true; hud(); }, "go"], ["PLAY AGAIN", () => startGame(GAME)], ["MAIN MENU", toMenu, "", "mainmenu"]]);
     } else flash("WAVE CLEARED +❄" + bonus);
     hud();
   }
   if (S.lives <= 0 && !S.over) {
     S.over = true;
-    if (S.wave - 1 > best) { best = S.wave - 1; localStorage.setItem(bestKey(), best); }
+    if (GAME.mode === "normal" && S.wave - 1 > best) { best = S.wave - 1; localStorage.setItem(bestKey(), best); }
     beep(200, 0.8, "sawtooth", 0.06, -170);
-    showMsg("THE CASTLE<br>HAS FALLEN", "The skeletons broke through on wave " + S.wave + " on " + DIFFS[diff].name + ". Best: wave " + best + ".", [["TRY AGAIN", () => { msg.style.display = "none"; reset(); }, "go"], ["CHANGE DIFFICULTY", titleScreen]]);
+    const why = GAME.mode === "boss"
+      ? (S.bossLeak ? "The " + BOSS_BY[GAME.boss].name + " reached your castle." : "The skeletons broke through on round " + S.wave + ".") + " Best this month: " + starsH(bossRecord(GAME.elite)) + "."
+      : "The skeletons broke through on wave " + S.wave + " of " + MAP.name + " on " + DIFFS[diff].name + ". Best: wave " + best + ".";
+    showMsg("THE CASTLE<br>HAS FALLEN", why, [["TRY AGAIN", () => startGame(GAME), "go", "retry"], ["MAIN MENU", toMenu, "", "mainmenu"]]);
     hud();
   }
 }
@@ -637,31 +980,69 @@ let bg = null, shake = 0;
 function drawBackground() {
   bg = document.createElement("canvas"); bg.width = W * 2; bg.height = H * 2;
   const g = bg.getContext("2d"); g.scale(2, 2);
-  const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, "#dfeefc"); grd.addColorStop(1, "#c4dbf2");
+  paintMap(g, MAP, true);
+}
+const THEMES = [
+  { sky: ["#dfeefc", "#c4dbf2"], path: ["#8aa6c4", "#a9c0d8"], grid: "rgba(120,150,190,.18)" },
+  { sky: ["#d8e7f8", "#b5cbe6"], path: ["#7f9bbd", "#a0b8d3"], grid: "rgba(110,140,185,.2)" },
+  { sky: ["#c9d3e8", "#9fb0cf"], path: ["#6d84a8", "#8fa4c3"], grid: "rgba(90,110,160,.22)" },
+  { sky: ["#3b4a6b", "#1e2842"], path: ["#56688c", "#6f84aa"], grid: "rgba(160,190,240,.12)" }
+];
+// Draws a map's ground, paths, ice, rocks, graves, trees and castle. Also used for the small map previews.
+function paintMap(g, m, full) {
+  const th = THEMES[m.tier], paths = m === MAP ? PATHS : m.paths.map(buildPath);
+  const grd = g.createLinearGradient(0, 0, 0, H); grd.addColorStop(0, th.sky[0]); grd.addColorStop(1, th.sky[1]);
   g.fillStyle = grd; g.fillRect(0, 0, W, H);
-  // snow texture
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 500; i++) { g.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,.7)" : "rgba(150,180,215,.25)"; g.beginPath(); g.arc(rnd() * W, rnd() * H, 1 + rnd() * 3, 0, 6.28); g.fill(); }
-  // path
+  for (let i = 0; i < (full ? 500 : 120); i++) { g.fillStyle = rnd() < 0.5 ? (m.night ? "rgba(200,220,255,.25)" : "rgba(255,255,255,.7)") : "rgba(150,180,215,.25)"; g.beginPath(); g.arc(rnd() * W, rnd() * H, 1 + rnd() * 3, 0, 6.28); g.fill(); }
   g.lineCap = "round"; g.lineJoin = "round";
-  const trace = () => { g.beginPath(); PATH.forEach(([x, y], i) => i ? g.lineTo(x * T, y * T) : g.moveTo(x * T, y * T)); };
-  trace(); g.strokeStyle = "#8aa6c4"; g.lineWidth = T * 0.92; g.stroke();
-  trace(); g.strokeStyle = "#a9c0d8"; g.lineWidth = T * 0.78; g.stroke();
-  g.setLineDash([4, 14]); trace(); g.strokeStyle = "rgba(90,115,145,.5)"; g.lineWidth = 3; g.stroke(); g.setLineDash([]);
-  // buildable tile hints
-  g.strokeStyle = "rgba(120,150,190,.18)"; g.lineWidth = 1;
-  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (!blocked[y][x]) g.strokeRect(x * T + 0.5, y * T + 0.5, T - 1, T - 1);
-  // graveyard at the entrance
-  for (const [gx, gy] of [[15.3, 0.45], [14.4, 0.4], [15.6, 2.55], [14.6, 2.6]]) {
-    const x = gx * T, y = gy * T;
+  const trace = P => { g.beginPath(); P.pts.forEach(([x, y], i) => i ? g.lineTo(x * T, y * T) : g.moveTo(x * T, y * T)); };
+  for (const P of paths) { trace(P); g.strokeStyle = th.path[0]; g.lineWidth = T * 0.92; g.stroke(); }
+  for (const P of paths) { trace(P); g.strokeStyle = th.path[1]; g.lineWidth = T * 0.78; g.stroke(); }
+  if (m === MAP) {
+    for (const k of ICE) {
+      const [x, y] = k.split(",").map(Number);
+      g.fillStyle = "rgba(190,240,255,.55)"; g.fillRect(x * T + 4, y * T + 4, T - 8, T - 8);
+      g.strokeStyle = "rgba(255,255,255,.8)"; g.lineWidth = 2; g.beginPath(); g.moveTo(x * T + 12, y * T + 40); g.lineTo(x * T + 30, y * T + 18); g.moveTo(x * T + 30, y * T + 46); g.lineTo(x * T + 46, y * T + 28); g.stroke();
+    }
+  }
+  if (full) {
+    g.setLineDash([4, 14]);
+    for (const P of paths) { trace(P); g.strokeStyle = m.night ? "rgba(200,220,255,.3)" : "rgba(90,115,145,.5)"; g.lineWidth = 3; g.stroke(); }
+    g.setLineDash([]);
+    g.strokeStyle = th.grid; g.lineWidth = 1;
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (!blocked[y][x]) g.strokeRect(x * T + 0.5, y * T + 0.5, T - 1, T - 1);
+  }
+  const stone = (x, y) => {
     g.fillStyle = "#6e7c8f"; g.beginPath(); g.moveTo(x - 10, y + 14); g.lineTo(x - 10, y - 4); g.arc(x, y - 4, 10, Math.PI, 0); g.lineTo(x + 10, y + 14); g.fill();
     g.fillStyle = "#56637a"; g.fillRect(x - 6, y - 4, 12, 3); g.fillRect(x - 1.5, y - 9, 3, 13);
     g.fillStyle = "#fff"; g.fillRect(x - 12, y + 12, 24, 4);
+  };
+  // graveyards where skeletons enter, and graves along the path
+  for (const P of paths) {
+    let d = 0; while (d < P.len) { const [x, y] = ptOn(P, d); if (x > 20 && x < W - 20 && y > 20 && y < H - 20) break; d += 0.2; }
+    const [x, y] = ptOn(P, d + 0.6), [x2, y2] = ptOn(P, d + 1.2), ang = Math.atan2(y2 - y, x2 - x), nx = -Math.sin(ang) * 46, ny = Math.cos(ang) * 46;
+    stone(x + nx, y + ny); stone(x - nx, y - ny);
   }
-  // trees
-  for (const [x, y] of TREES) if (blocked[y][x] === 2) tree(g, (x + 0.5) * T, (y + 0.5) * T);
-  // castle
-  castle(g, CASTLE[0], CASTLE[1]);
+  for (const [pi, gd] of m.graves || []) { const [x, y] = ptOn(paths[pi], gd); stone(x + 34, y - 30); g.fillStyle = "#5a4a3a"; g.beginPath(); g.ellipse(x, y, 16, 7, 0, 0, 6.28); g.fill(); }
+  const rocks = m === MAP ? ROCKS : (m.rocks || []);
+  for (const [x, y] of rocks) {
+    const cx = (x + 0.5) * T, cy = (y + 0.5) * T;
+    g.fillStyle = m.night ? "#4b5568" : "#7d8794"; g.beginPath(); g.moveTo(cx - 24, cy + 18); g.lineTo(cx - 18, cy - 8); g.lineTo(cx - 2, cy - 18); g.lineTo(cx + 16, cy - 10); g.lineTo(cx + 24, cy + 18); g.fill();
+    g.fillStyle = "#eef5ff"; g.beginPath(); g.moveTo(cx - 18, cy - 8); g.lineTo(cx - 2, cy - 18); g.lineTo(cx + 16, cy - 10); g.lineTo(cx + 4, cy - 4); g.fill();
+  }
+  if (m === MAP) for (const [x, y] of TREES) tree(g, (x + 0.5) * T, (y + 0.5) * T);
+  const end = m.paths[0][m.paths[0].length - 1];
+  castle(g, end[0] * T, end[1] * T);
+  if (m.night) { const v = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H); v.addColorStop(0, "rgba(10,15,35,0)"); v.addColorStop(1, "rgba(10,15,35,.55)"); g.fillStyle = v; g.fillRect(0, 0, W, H); }
+}
+function ptOn(P, d) {
+  for (const s of P.segs) if (d <= s.start + s.len) { const k = (d - s.start) / s.len; return [(s.a[0] + (s.b[0] - s.a[0]) * k) * T, (s.a[1] + (s.b[1] - s.a[1]) * k) * T]; }
+  const e = P.pts[P.pts.length - 1]; return [e[0] * T, e[1] * T];
+}
+function mapThumb(m) {
+  const c = document.createElement("canvas"); c.width = 320; c.height = 180;
+  const g = c.getContext("2d"); g.scale(320 / W, 180 / H); paintMap(g, m, false); return c;
 }
 function tree(g, x, y) {
   g.fillStyle = "rgba(60,90,130,.25)"; g.beginPath(); g.ellipse(x, y + 22, 18, 6, 0, 0, 6.28); g.fill();
@@ -822,8 +1203,10 @@ function drawFort(tw) {
 }
 function drawFoe(f) {
   const s = f.size, x = f.x, y = f.y, sw = Math.sin(f.walk), hurtFlash = f.hit > 0;
-  const bone = hurtFlash ? "#ffffff" : f.burnT > 0 ? "#ffcf9e" : f.slow ? "#cdeeff" : "#efe6cf", dark = "#2a2230";
+  const B = f.boss ? BOSS_BY[f.boss] : null;
+  const bone = hurtFlash ? "#ffffff" : f.burnT > 0 ? "#ffcf9e" : f.slow ? "#cdeeff" : B ? B.bone : "#efe6cf", dark = "#2a2230";
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  if (B) { ctx.globalAlpha = f.shroud > 0 ? 0.22 : f.boss === "wraith" ? 0.85 : 1; bossBack(f, B); }
   ctx.fillStyle = "rgba(60,90,130,.3)"; ctx.beginPath(); ctx.ellipse(0, 12, 10, 3.5, 0, 0, 6.28); ctx.fill();
   ctx.strokeStyle = bone; ctx.lineWidth = 2.6; ctx.lineCap = "round";
   // legs
@@ -847,13 +1230,77 @@ function drawFoe(f) {
   }
   if (f.type === "giant") { ctx.fillStyle = "#ff3b3b"; ctx.beginPath(); ctx.arc(-2.7, -23.5, 1, 0, 6.28); ctx.arc(2.7, -23.5, 1, 0, 6.28); ctx.fill();
     ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.moveTo(-6, -31); ctx.lineTo(-6, -36); ctx.lineTo(-3, -33); ctx.lineTo(0, -37); ctx.lineTo(3, -33); ctx.lineTo(6, -36); ctx.lineTo(6, -31); ctx.fill(); }
+  if (B) bossFront(f, B);
   ctx.restore();
+  if (B && f.shield > 0) {
+    ctx.strokeStyle = "rgba(125,255,138," + (0.3 + 0.5 * f.shield / f.maxShield) + ")"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y - 14 * s, 22 * s, 0, 6.28); ctx.stroke();
+  }
   // health bar
-  if (f.hp < f.max) {
+  if (!B && f.hp < f.max) {
     const w = 24 * Math.max(1, s * 0.8);
     ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(x - w / 2, y - 34 * s - 6, w, 4);
     ctx.fillStyle = f.hp / f.max > 0.4 ? "#7bd88f" : "#ff6b6b"; ctx.fillRect(x - w / 2, y - 34 * s - 6, w * Math.max(0, f.hp / f.max), 4);
   }
+}
+function bossBack(f, B) {
+  const t = S.time, sw = Math.sin(f.walk);
+  if (f.boss === "lich") {
+    ctx.fillStyle = "#24406b"; ctx.beginPath(); ctx.moveTo(-5, -17); ctx.lineTo(-13, 12); ctx.lineTo(13, 12); ctx.lineTo(5, -17); ctx.fill();
+    ctx.strokeStyle = "#6b4a2b"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(12, 12); ctx.lineTo(12, -30); ctx.stroke();
+    ctx.fillStyle = "rgba(127,227,255," + (0.6 + Math.sin(t * 5) * 0.3) + ")"; ctx.beginPath(); ctx.arc(12, -32, 3.5, 0, 6.28); ctx.fill();
+  } else if (f.boss === "dragon") {
+    const fl = Math.sin(t * 6) * 0.35;
+    for (const side of [-1, 1]) {
+      ctx.save(); ctx.scale(side, 1); ctx.rotate(-0.4 + fl);
+      ctx.fillStyle = "rgba(90,70,110,.55)"; ctx.beginPath(); ctx.moveTo(3, -16); ctx.lineTo(30, -30); ctx.lineTo(26, -14); ctx.lineTo(20, -8); ctx.lineTo(10, -6); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = B.bone; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(3, -16); ctx.lineTo(30, -30); ctx.moveTo(14, -22); ctx.lineTo(20, -8); ctx.moveTo(22, -26); ctx.lineTo(26, -14); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.strokeStyle = B.bone; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -2); ctx.quadraticCurveTo(10, 6 + sw * 2, 18, 2); ctx.stroke();
+  } else if (f.boss === "wraith") {
+    ctx.fillStyle = "rgba(90,50,130,.75)"; ctx.beginPath(); ctx.moveTo(-6, -18); ctx.quadraticCurveTo(-16, 0, -14, 14);
+    for (let i = 0; i < 5; i++) ctx.lineTo(-14 + i * 7 + 3.5, 10 + Math.sin(t * 6 + i) * 3), ctx.lineTo(-14 + (i + 1) * 7, 14);
+    ctx.quadraticCurveTo(16, 0, 6, -18); ctx.fill();
+  } else if (f.boss === "tyrant") {
+    ctx.fillStyle = "#7a1f2b"; ctx.beginPath(); ctx.moveTo(-7, -16); ctx.lineTo(-14 + sw, 13); ctx.lineTo(14 - sw, 13); ctx.lineTo(7, -16); ctx.fill();
+    ctx.fillStyle = "rgba(125,255,138,.18)"; ctx.beginPath(); ctx.arc(0, -8, 20 + Math.sin(t * 3) * 2, 0, 6.28); ctx.fill();
+  } else if (f.boss === "colossus") {
+    ctx.fillStyle = "rgba(60,50,40,.25)"; ctx.beginPath(); ctx.arc(0, -10, 18, 0, 6.28); ctx.fill();
+  }
+}
+function bossFront(f, B) {
+  ctx.fillStyle = B.eye; ctx.beginPath(); ctx.arc(-2.7, -23.5, 1.2, 0, 6.28); ctx.arc(2.7, -23.5, 1.2, 0, 6.28); ctx.fill();
+  if (f.boss === "lich") {
+    ctx.fillStyle = "#9be7ff"; ctx.beginPath(); ctx.moveTo(-7, -28); for (let i = 0; i < 5; i++) { ctx.lineTo(-7 + i * 3.5 + 1.75, -36 - (i % 2) * 3); ctx.lineTo(-7 + (i + 1) * 3.5, -29); } ctx.fill();
+  } else if (f.boss === "colossus") {
+    ctx.fillStyle = "#8a8070";
+    for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sx * 5, -16); ctx.lineTo(sx * 14, -22); ctx.lineTo(sx * 10, -13); ctx.fill(); }
+    ctx.fillStyle = B.bone; ctx.fillRect(-5, -18, 10, 4); ctx.fillStyle = "#2a2230"; for (let i = 0; i < 4; i++) ctx.fillRect(-4 + i * 2.4, -17, 1, 2);
+  } else if (f.boss === "dragon") {
+    ctx.fillStyle = B.bone; ctx.beginPath(); ctx.moveTo(-5, -25); ctx.lineTo(-15, -21); ctx.lineTo(-14, -18); ctx.lineTo(-4, -19); ctx.fill();
+    ctx.strokeStyle = B.bone; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(2, -29); ctx.lineTo(8, -36); ctx.moveTo(-2, -29); ctx.lineTo(1, -37); ctx.stroke();
+    if (f.dash > 0) { ctx.fillStyle = "rgba(255,140,60,.7)"; ctx.beginPath(); ctx.moveTo(-15, -20); ctx.lineTo(-26, -24); ctx.lineTo(-24, -16); ctx.fill(); }
+  } else if (f.boss === "wraith") {
+    ctx.fillStyle = "rgba(70,30,110,.9)"; ctx.beginPath(); ctx.arc(0, -24, 9, Math.PI * 1.05, Math.PI * 1.95); ctx.lineTo(8, -16); ctx.lineTo(-8, -16); ctx.fill();
+    ctx.fillStyle = "#d49bff"; ctx.beginPath(); ctx.moveTo(-5, -31); ctx.lineTo(-3, -36); ctx.lineTo(0, -32); ctx.lineTo(3, -36); ctx.lineTo(5, -31); ctx.fill();
+  } else if (f.boss === "tyrant") {
+    ctx.fillStyle = "#2f2a35"; ctx.beginPath(); ctx.arc(0, -25, 8, Math.PI, 0); ctx.fill(); ctx.fillRect(-6, -15, 12, 8);
+    ctx.fillStyle = "#d6d0c4"; for (const sx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(sx * 6, -28); ctx.quadraticCurveTo(sx * 14, -32, sx * 12, -40); ctx.lineTo(sx * 9, -30); ctx.fill(); }
+  }
+  if (f.elite) { ctx.strokeStyle = "rgba(255,70,70,.8)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, -23, 10.5, 0, 6.28); ctx.stroke(); }
+}
+function drawBossBar(f) {
+  const B = BOSS_BY[f.boss], w = 440, x = W / 2 - w / 2, y = 8;
+  ctx.fillStyle = "rgba(14,22,40,.85)"; ctx.fillRect(x - 8, y - 4, w + 16, 46);
+  ctx.font = "10px 'Press Start 2P', monospace"; ctx.textAlign = "left"; ctx.fillStyle = f.elite ? "#ff8a8a" : "#f2f7ff";
+  ctx.fillText(B.name.toUpperCase() + (f.elite ? " (ELITE)" : ""), x, y + 10);
+  ctx.textAlign = "right"; ctx.fillStyle = "#ffd166"; ctx.font = "15px sans-serif"; ctx.fillText(stars(f.star), x + w, y + 12); ctx.font = "10px 'Press Start 2P', monospace";
+  ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(x, y + 17, w, 12);
+  ctx.fillStyle = "#e5484d"; ctx.fillRect(x, y + 17, w * Math.max(0, f.hp / f.max), 12);
+  if (f.maxShield) { ctx.fillStyle = "rgba(125,255,138,.85)"; ctx.fillRect(x, y + 17, w * f.shield / f.max, 5); }
+  ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.font = "8px 'Press Start 2P', monospace";
+  ctx.fillText(Math.ceil(f.hp).toLocaleString() + " / " + f.max.toLocaleString() + (f.shroud > 0 ? "  · SHROUDED" : f.dash > 0 ? "  · DASH!" : ""), W / 2, y + 38);
 }
 function draw(dt) {
   if (!bg) drawBackground();
@@ -867,17 +1314,22 @@ function draw(dt) {
       const ok = !blocked[ty][tx] && !S.towers.some(t => t.tx === tx && t.ty === ty);
       ctx.fillStyle = ok ? "rgba(120,220,150,.3)" : "rgba(255,90,90,.3)"; ctx.fillRect(tx * T, ty * T, T, T);
       ctx.strokeStyle = ok ? "rgba(40,120,70,.6)" : "rgba(170,40,40,.6)"; ctx.setLineDash([6, 6]); ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc((tx + 0.5) * T, (ty + 0.5) * T, TOWERS[S.build].range * T, 0, 6.28); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc((tx + 0.5) * T, (ty + 0.5) * T, rangeOf(S.build, 1), 0, 6.28); ctx.stroke(); ctx.setLineDash([]);
     }
   }
   if (S.sel) {
     const d = TOWERS[S.sel.type];
     ctx.fillStyle = "rgba(255,209,102,.12)"; ctx.strokeStyle = "rgba(200,140,20,.6)"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(S.sel.x, S.sel.y, (d.range + (S.sel.lvl - 1) * 0.35) * T, 0, 6.28); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(S.sel.x, S.sel.y, rangeOf(S.sel.type, S.sel.lvl), 0, 6.28); ctx.fill(); ctx.stroke();
   }
   // draw forts and skeletons sorted by y so they overlap nicely
   const things = [...S.towers.map(t => ({ y: t.y, t })), ...S.foes.map(f => ({ y: f.y, f }))].sort((a, b) => a.y - b.y);
   for (const o of things) o.t ? drawFort(o.t) : drawFoe(o.f);
+  for (const tw of S.towers) if (tw.frozen > 0) {
+    ctx.fillStyle = "rgba(170,225,255,.55)"; ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 2;
+    ctx.fillRect(tw.x - 24, tw.y - 34, 48, 58); ctx.strokeRect(tw.x - 24, tw.y - 34, 48, 58);
+    ctx.beginPath(); ctx.moveTo(tw.x - 14, tw.y + 10); ctx.lineTo(tw.x + 6, tw.y - 22); ctx.stroke();
+  }
   for (const tw of S.towers) if (tw.beam) {
     const h = tw.heat || 0, sx = tw.x + Math.cos(tw.aim) * 14, sy = tw.y - 10 + Math.sin(tw.aim) * 8;
     ctx.strokeStyle = "rgba(255,60,60," + (0.25 + h * 0.1) + ")"; ctx.lineWidth = 6 + h * 2;
@@ -956,13 +1408,25 @@ function draw(dt) {
     else { ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill(); }
   }
   ctx.globalAlpha = 1;
+  // fog and blizzards
+  if (MAP.fog) {
+    for (let i = 0; i < 7; i++) {
+      const fx = ((S.time * (10 + i * 3) + i * 170) % (W + 400)) - 200, fy = 40 + i * 75;
+      const gr = ctx.createRadialGradient(fx, fy, 10, fx, fy, 190); gr.addColorStop(0, "rgba(255,255,255,.42)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = gr; ctx.fillRect(fx - 190, fy - 190, 380, 380);
+    }
+  }
+  const storming = S.storm > 0;
+  if (storming) { ctx.fillStyle = "rgba(200,215,235,.28)"; ctx.fillRect(0, 0, W, H); }
   // snowfall
   ctx.fillStyle = "rgba(255,255,255,.85)";
   for (const fl of flakes) {
-    fl.y += fl.v * dt; fl.w += dt; fl.x += Math.sin(fl.w) * 8 * dt;
+    fl.y += fl.v * dt * (storming ? 3 : 1); fl.w += dt; fl.x += (Math.sin(fl.w) * 8 - (storming ? 160 : 0)) * dt;
+    if (fl.x < -10) fl.x = W + 5;
     if (fl.y > H) { fl.y = -4; fl.x = Math.random() * W; }
     ctx.beginPath(); ctx.arc(fl.x, fl.y, fl.r, 0, 6.28); ctx.fill();
   }
+  if (S.boss && !S.boss.dead) drawBossBar(S.boss);
   // castle hint before first wave
   if (!S.wave && !S.inWave) {
     ctx.fillStyle = "rgba(14,22,40,.75)"; ctx.fillRect(W / 2 - 230, H - 44, 460, 32);
@@ -997,8 +1461,11 @@ function leave() {
   titleScreen();
 }
 function coopScreen() {
-  showMsg("CO-OP", "Defend the castle with a friend on another computer. You share the snow and the castle, and each of you builds forts and throws snowballs. The host picks the difficulty.",
-    [["HOST GAME", hostGame, "go", "host"], ["BACK", titleScreen, "", "back"]]);
+  showMsg("CO-OP", "Defend the castle with a friend on another computer. You share the snow and the castle, and each of you builds forts and throws snowballs. If you host, you pick the map and difficulty: " + MAP_BY[GAME.map].name + " on " + DIFFS[diff].name + ".",
+    [["HOST GAME", hostGame, "go", "host"], ["CHANGE MAP", () => mapScreen(coopScreen), "", "changemap"], ["BACK", titleScreen, "", "back"]]);
+  const box = document.createElement("div"); box.id = "diffs";
+  msg.querySelector(".row").before(box); diffPicker(box);
+  box.addEventListener("click", () => setTimeout(coopScreen, 0));
   const code = document.createElement("div"); code.id = "code";
   code.innerHTML = "<input id='joinin' maxlength='4' placeholder='ROOM CODE' aria-label='Room code' autocomplete='off'><button id='joingo' type='button'>JOIN</button>";
   const note = document.createElement("p"); note.id = "codemsg";
@@ -1033,7 +1500,8 @@ async function hostGame(tries = 0) {
 function hostGot(m) {
   NET.heard = performance.now();
   if (m.t === "hi") {
-    NET.role = "host"; NET.guestSkin = m.skin; NET.heard = performance.now(); msg.style.display = "none"; reset();
+    NET.role = "host"; NET.guestSkin = m.skin; NET.heard = performance.now();
+    startGame({ mode: "normal", map: GAME.map });
     send({ t: "welcome", code: NET.code }); flash("CO-OP: DEFEND TOGETHER!");
   } else if (m.t === "build") doBuild(m.type, m.tx | 0, m.ty | 0, 1);
   else if (m.t === "throw") doThrow(+m.x, +m.y, 1);
@@ -1059,7 +1527,7 @@ async function joinGame(raw) {
     conn.on("data", m => {
       if (m.t === "welcome" && NET.peer === peer && NET.role !== "guest") {
         NET.role = "guest"; NET.conn = conn; NET.heard = performance.now(); reset(); S.coop = true;
-        msg.style.display = "none"; flash("JOINED ROOM " + code);
+        msg.style.display = "none"; document.body.classList.remove("inmenu"); flash("JOINED ROOM " + code);
       }
     });
     conn.on("data", m => guestGot(m));
@@ -1097,8 +1565,8 @@ function snapshot() {
   for (const p of S.fx) if (!NET.sent.has(p)) { NET.sent.add(p); fx.push(p); }
   return {
     t: "s", snow: S.snow, lives: S.lives, wave: S.wave, kills: S.kills, inWave: S.inWave, over: S.over, won: S.won, endless: S.endless,
-    diff, paused, speed, m: msg.style.display !== "none", skins: S.skins, shake,
-    tw: S.towers.map(t => [t.id, t.type, t.tx, t.ty, t.lvl, r(t.aim), r(t.kick), t.owner, t.beam ? [r(t.beam[0]), r(t.beam[1])] : 0, r(t.heat || 0), t.spent]),
+    diff, paused, speed, m: msg.style.display !== "none", skins: S.skins, shake, map: MAP.id, storm: S.storm > 0 ? 1 : 0,
+    tw: S.towers.map(t => [t.id, t.type, t.tx, t.ty, t.lvl, r(t.aim), r(t.kick), t.owner, t.beam ? [r(t.beam[0]), r(t.beam[1])] : 0, r(t.heat || 0), t.spent, t.frozen > 0 ? 1 : 0]),
     fo: S.foes.map(f => [f.type, r(f.x), r(f.y), Math.ceil(f.hp), f.max, r(f.walk), f.slow ? 1 : 0, f.burnT > 0 ? 1 : 0, f.hit > 0 ? 1 : 0]),
     sh: S.shots.map(s => [r(s.x), r(s.y), r(s.vx), r(s.vy), s.r, s.color, s.look || 0, s.skin ? 1 : 0, s.owner || 0, s.arc ? 1 : 0, r(s.sx), r(s.sy), r(s.ex), r(s.ey), s.burn ? 1 : 0, r(s.life)]),
     fx
@@ -1113,11 +1581,13 @@ function guestGot(m) {
   if (m.t !== "s") return;
   Object.assign(S, { snow: m.snow, lives: m.lives, wave: m.wave, kills: m.kills, inWave: m.inWave, over: m.over, won: m.won, endless: m.endless, skins: m.skins, coop: true });
   if (m.diff !== diff) { diff = m.diff; }
+  if (m.map !== MAP.id) { loadMap(m.map); GAME.map = m.map; }
+  S.storm = m.storm ? 1 : 0;
   shake = Math.max(shake, m.shake || 0);
   paused = m.paused; speed = m.speed; $("pause").textContent = paused ? "▶" : "❚❚"; $("speed").textContent = "▶▶ x" + speed;
   if (NET.endShown && !m.m) { NET.endShown = false; msg.style.display = "none"; }
   const old = new Map(S.towers.map(t => [t.id, t]));
-  S.towers = m.tw.map(([id, type, tx, ty, lvl, aim, kick, owner, beam, heat, spent]) => Object.assign(old.get(id) || {}, { id, type, tx, ty, x: (tx + 0.5) * T, y: (ty + 0.5) * T, lvl, aim, kick, owner, beam: beam || null, heat, spent }));
+  S.towers = m.tw.map(([id, type, tx, ty, lvl, aim, kick, owner, beam, heat, spent, frozen]) => Object.assign(old.get(id) || {}, { id, type, tx, ty, x: (tx + 0.5) * T, y: (ty + 0.5) * T, lvl, aim, kick, owner, beam: beam || null, heat, spent, frozen }));
   S.foes = m.fo.map(([type, x, y, hp, max, walk, slow, burn, hit]) => ({ type, x, y, hp, max, walk, slow, burnT: burn, hit: hit ? 0.1 : 0, size: FOES[type].size }));
   S.shots = m.sh.map(([x, y, vx, vy, rr, color, look, sk, owner, arc, sx, sy, ex, ey, burn, life]) => ({ x, y, vx, vy, r: rr, color, look: look || undefined, skin: !!sk, owner, arc: !!arc, sx, sy, ex, ey, burn, life }));
   for (const p of m.fx) S.fx.push(p);
@@ -1151,9 +1621,9 @@ function frame(now) {
   draw(paused ? 0 : dt);
   requestAnimationFrame(frame);
 }
-reset(); fit(); titleScreen();
+loadMap(GAME.map); reset(); fit(); titleScreen();
 if (document.fonts) document.fonts.ready.then(() => { bg = null; });
-window.__siege = { get S() { return S; }, step, startWave, draw, TOWERS, NET };
+window.__siege = { get S() { return S; }, step, startWave, draw, TOWERS, NET, MAPS, BOSSES, startGame, get MAP() { return MAP; }, get PATHS() { return PATHS; }, canBuild: (x, y) => !blocked[y][x] };
 requestAnimationFrame(frame);
 })();
 </script>
