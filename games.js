@@ -72,7 +72,7 @@ window.GAMES = [
     by: "eliascapital",
     url: "gladiator/",
     thumb: "img/gladiator.webp",
-    blurb: "Bet pretend coins on random gladiator battles, or pick a gladiator, train up and fight rivals that get harder every time. 1v1 on the same computer or online.",
+    blurb: "Bet pretend coins on gladiator battles in a neon Colosseum, or pick a gladiator, train up and fight rivals that get harder every time. 1v1 on the same computer or online.",
     controls: "Move: WASD/arrows · Attack: J · Heavy: K · Special: L · Block: Shift · Dodge: Space · 1v1 on one keyboard: P1 WASD + F G H V B, P2 arrows + K L ; , . · Pause: Esc · Music: M"
   }
 ];

@@ -121,7 +121,7 @@ function betScreen() {
   ui.querySelectorAll("[data-set]").forEach(b => b.onclick = () => { Snd.init(); Snd.play("click"); const s = b.dataset.set; B.stake = s === "all" ? SAVE.coins : s === "half" ? Math.max(10, Math.floor(SAVE.coins / 2)) : 10; B.fresh = s === "min"; betScreen(); });
   on("skip", () => { B.gift = false; newMatch(); }); on("go", betGo); tools();
 }
-const plural = k => ({ murmillo: "Murmillones", retiarius: "Retiarii", thraex: "Thraeces", hoplomachus: "Hoplomachi", dimachaerus: "Dimachaeri", cestus: "Cestus fighters", lion: "Lions" }[k]);
+const plural = k => ({ murmillo: "Murmillones", retiarius: "Retiarii", thraex: "Thraeces", hoplomachus: "Hoplomachi", dimachaerus: "Dimachaeri", cestus: "Cestus fighters", lion: "Robo-Lions" }[k]);
 function betGo() {
   if (B.team === null || !B.odds || B.stake > SAVE.coins || G.phase !== "pick") return;
   B.gift = false; B.before = SAVE.coins; SAVE.coins -= B.stake; save(); // paid up front, so closing the page can't undo a loss
@@ -198,7 +198,7 @@ function careerEnd(w) {
   const pay = won ? reward(n) : Math.round(reward(n) * .3 / 5) * 5; c.gold += pay; const old = titleOf(n); if (won) c.n++; save();
   Snd.play(won ? "horn" : "lose"); const t2 = titleOf(c.n), free = won && n === 25;
   show(`<div class="panel" style="text-align:center;max-width:44rem"><h2 style="font-size:3rem">${free ? "Freedom!" : won ? "Victory" : "Defeated"}</h2>
-    <p style="font-size:1.35rem">${free ? "The Emperor hands you the wooden sword. You are free, but Rome wants more." : won ? (n % 5 === 0 ? "The crowd chants your name. The boss is beaten." : "The crowd roars for you.") : "The crowd spares you. Train up and try that fight again."}</p>
+    <p style="font-size:1.35rem">${free ? "The Emperor sets you free, but Rome wants more." : won ? (n % 5 === 0 ? "The crowd chants your name. The boss is beaten." : "The crowd roars for you.") : "The medics patch you up. Train and try that fight again."}</p>
     ${t2 !== old ? `<p class="cz" style="font-size:1.4rem;color:var(--gold)">New rank: ${t2}</p>` : ""}<p><span class="coin">+${fmt(pay)}</span></p>
     <div class="row"><button class="big" id="go">Train</button>${won ? "" : `<button id="retry">Fight again</button>`}<button class="alt" id="quit">Main menu</button></div></div>`);
   on("go", () => school()); on("retry", careerFight); on("quit", menu); tools();
@@ -264,7 +264,7 @@ function netLost() { if (!NET.role) return; netStop(); demo(); VS.tab = "online"
 const cleanUp = u => { const o = {}; for (const [k] of UPS) o[k] = clamp(Math.floor(+((u || {})[k])) || 0, 0, UPMAX); return o; };
 const cleanType = t => HUMAN_TYPES.includes(t) ? t : "murmillo";
 async function netHost(tries = 0) {
-  nmsg("Opening the gates..."); try { await loadPeer(); } catch (e) { nmsg("Couldn't load online play. Check your internet and try again."); return; }
+  nmsg("Opening a room..."); try { await loadPeer(); } catch (e) { nmsg("Couldn't load online play. Check your internet and try again."); return; }
   netStop(); const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ", code = Array.from({ length: 4 }, () => pick([...abc])).join(""), peer = new Peer(roomId(code), peerOptions()); NET.peer = peer;
   peer.on("open", () => { if (NET.peer !== peer) return; show(`<div class="panel" style="text-align:center"><h2>Room code</h2><div class="code" id="room">${code}</div><p>Your friend opens 1v1, picks Online, types this code and presses Join.<br>The fight starts as soon as they join.</p><button class="alt" id="back">Cancel</button></div>`); on("back", () => { netStop(); versusScreen(); }); tools(); });
   peer.on("error", e => { if (NET.peer !== peer || NET.role) return; if (e.type === "unavailable-id" && tries < 5) return netHost(tries + 1); netStop(); versusScreen("Online play isn't reachable right now (" + e.type + "). Your network may block it."); });
@@ -356,12 +356,12 @@ function events(w) {
     const s = k => { if (!quiet) Snd.play(k); };
     if (e.k === "swing") s(e.h ? "heavy" : "swing");
     else if (e.k === "hit") {
-      s(e.h ? "smash" : "hit"); burst(e.x, e.y, e.z, e.h ? 12 : 6, "#ffe08a", 260); burst(e.x, e.y, e.z, e.h ? 7 : 4, "#c33a22", 170, 600); FX.push({ k: "ring", x: e.x, y: e.y, z: e.z, t: 0, life: .16, size: e.h ? 34 : 20 });
+      s(e.h ? "smash" : "hit"); burst(e.x, e.y, e.z, e.h ? 12 : 6, "#fff3a0", 260); burst(e.x, e.y, e.z, e.h ? 7 : 4, "#ff9d2e", 190, 500); FX.push({ k: "ring", x: e.x, y: e.y, z: e.z, t: 0, life: .16, size: e.h ? 34 : 20 });
       if (w.f.length <= 6 || e.h) FX.push({ k: "n", x: e.x + rnd(-8, 8), y: e.y, z: e.z + 46, t: 0, life: .75, txt: e.n, big: e.h });
       if (e.h && (mine(e.id) || w.f.length <= 4)) { G.stop = .06; G.shake = Math.max(G.shake, 7); } G.hype = Math.min(1, G.hype + (e.h ? .25 : .07));
       const f = w.f.find(q => q.id === e.id); if (f) f.flash = .1;
-    } else if (e.k === "clang") { s("clang"); burst(e.x, e.y, e.z, 8, "#fff6cf", 300, 400, .3, 2.4); }
-    else if (e.k === "parry") { s("parry"); burst(e.x, e.y, 66, 18, "#fff", 380, 300, .4); FX.push({ k: "ring", x: e.x, y: e.y, z: 66, t: 0, life: .3, size: 64 }); word(e, "Perfect block!"); G.stop = .09; G.hype = 1; Snd.cheer(quiet ? 0 : .7); }
+    } else if (e.k === "clang") { s("clang"); burst(e.x, e.y, e.z, 8, "#9af0ff", 300, 400, .3, 2.4); }
+    else if (e.k === "parry") { s("parry"); burst(e.x, e.y, 66, 18, "#fff", 380, 300, .4); FX.push({ k: "ring", x: e.x, y: e.y, z: 66, t: 0, life: .3, size: 64 }); if (w.f.length <= 6) word(e, "Perfect block!"); G.stop = .09; G.hype = 1; Snd.cheer(quiet ? 0 : .7); }
     else if (e.k === "break") { s("smash"); word(e, "Guard broken!"); }
     else if (e.k === "dodge") { s("dodge"); dust(e.x, e.y, 5); }
     else if (e.k === "special") { s("special"); if (w.f.length <= 6 && e.n) word(e, e.n + "!"); }
@@ -377,9 +377,9 @@ function drawFx(c, dt) {
   for (const p of FX) {
     p.t += dt; const q = p.t / p.life; if (q >= 1) continue; const d = depth(p.y);
     if (p.k === "p") { p.x += p.vx * dt; p.z += p.vz * dt; p.vz -= p.g * dt; if (p.z < 0) { p.z = 0; p.vx *= .8; } c.globalAlpha = 1 - q * q; c.fillStyle = p.col; c.fillRect(p.x - p.size / 2, p.y - p.z * d - p.size / 2, p.size, p.size); }
-    else if (p.k === "d") { p.x += p.vx * dt; p.z += p.vz * dt; c.globalAlpha = (1 - q) * .5; c.fillStyle = "#f4d9a0"; c.beginPath(); c.arc(p.x, p.y - p.z, p.size * (.6 + q), 0, 7); c.fill(); }
+    else if (p.k === "d") { p.x += p.vx * dt; p.z += p.vz * dt; c.globalAlpha = (1 - q) * .5; c.fillStyle = "#dff6ff"; c.beginPath(); c.arc(p.x, p.y - p.z, p.size * (.6 + q), 0, 7); c.fill(); }
     else if (p.k === "ring") { c.globalAlpha = 1 - q; c.strokeStyle = "#fff"; c.lineWidth = 5 * (1 - q) + 1; c.beginPath(); c.arc(p.x, p.y - p.z * d, p.size * (.3 + q), 0, 7); c.stroke(); }
-    else { c.globalAlpha = q > .7 ? (1 - q) / .3 : 1; const w = p.k === "w"; c.font = w ? "900 21px Cinzel,Georgia,serif" : `800 ${p.big ? 30 : 20}px "Alegreya Sans",Verdana,sans-serif`; c.textAlign = "center"; c.lineWidth = 5; c.lineJoin = "round"; c.strokeStyle = INK; const y = p.y - p.z * d - ease(q) * 34; c.strokeText(p.txt, p.x, y); c.fillStyle = w ? "#ffd84a" : p.big ? "#ffb347" : "#fff"; c.fillText(p.txt, p.x, y); }
+    else { c.globalAlpha = q > .7 ? (1 - q) / .3 : 1; const w = p.k === "w"; c.font = w ? '400 19px "Russo One",Impact,sans-serif' : `800 ${p.big ? 30 : 20}px "Exo 2",Verdana,sans-serif`; c.textAlign = "center"; c.lineWidth = 5; c.lineJoin = "round"; c.strokeStyle = INK; const y = p.y - p.z * d - ease(q) * 34; c.strokeText(p.txt, p.x, y); c.fillStyle = w ? "#c8f542" : p.big ? "#ffb347" : "#fff"; c.fillText(p.txt, p.x, y); }
   }
   c.globalAlpha = 1; for (let i = FX.length - 1; i >= 0; i--) if (FX[i].t >= FX[i].life) FX.splice(i, 1);
 }
@@ -397,7 +397,7 @@ function render(dt) {
   const k = 1 - Math.exp(-dt * 3.2); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.z += (z - cam.z) * k;
   G.shake = Math.max(0, G.shake - dt * 34); G.hype = Math.max(G.phase === "over" ? .8 : .08, G.hype - dt * .5);
   const s = Math.min(W / VW, H / VH) * cam.z * DPR, sx = rnd(-1, 1) * G.shake * .6, sy = rnd(-1, 1) * G.shake * .6;
-  cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = "#2f8fb8"; cx.fillRect(0, 0, cv.width, cv.height / 2); cx.fillStyle = "#d8994f"; cx.fillRect(0, cv.height / 2, cv.width, cv.height / 2);
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = "#0c1430"; cx.fillRect(0, 0, cv.width, cv.height / 2); cx.fillStyle = "#3c7a90"; cx.fillRect(0, cv.height / 2, cv.width, cv.height / 2);
   cx.setTransform(s, 0, 0, s, cv.width / 2 - (cam.x + sx) * s, cv.height / 2 - (cam.y + sy) * s);
   drawArena(cx, G.now, G.hype);
   for (const f of w.f) {
@@ -412,8 +412,8 @@ function render(dt) {
   drawFx(cx, dt);
   if (w.f.length > 2 || G.mode === "versus") for (const f of live) {
     const d = depth(f.y) * f.scale, x = f.x, y = f.y - (TYPES[f.type].beast ? 92 : 134) * d - f.z;
-    if (G.phase === "pick") { cx.font = '800 15px "Alegreya Sans",Verdana,sans-serif'; cx.textAlign = "center"; cx.lineWidth = 4; cx.strokeStyle = INK; cx.strokeText("lv " + f.level, x, y); cx.fillStyle = "#fff"; cx.fillText("lv " + f.level, x, y); continue; }
-    if (G.mode === "versus") { cx.font = '800 17px "Alegreya Sans",Verdana,sans-serif'; cx.textAlign = "center"; cx.lineWidth = 4; cx.strokeStyle = INK; const t = V && V.net ? (f.me ? "You" : "Rival") : f.team ? "P2" : "P1"; cx.strokeText(t, x, y); cx.fillStyle = TEAMS[f.team].l; cx.fillText(t, x, y); continue; }
+    if (G.phase === "pick") { cx.font = '800 15px "Exo 2",Verdana,sans-serif'; cx.textAlign = "center"; cx.lineWidth = 4; cx.strokeStyle = INK; cx.strokeText("lv " + f.level, x, y); cx.fillStyle = "#fff"; cx.fillText("lv " + f.level, x, y); continue; }
+    if (G.mode === "versus") { cx.font = '800 17px "Exo 2",Verdana,sans-serif'; cx.textAlign = "center"; cx.lineWidth = 4; cx.strokeStyle = INK; const t = V && V.net ? (f.me ? "You" : "Rival") : f.team ? "P2" : "P1"; cx.strokeText(t, x, y); cx.fillStyle = TEAMS[f.team].l; cx.fillText(t, x, y); continue; }
     if (G.mode === "menu") continue;
     cx.fillStyle = INK; cx.fillRect(x - 21, y - 1, 42, 7); cx.fillStyle = TEAMS[f.team].l; cx.fillRect(x - 19.5, y + .5, 39 * f.hp / f.maxhp, 4);
   }
@@ -513,6 +513,6 @@ $("bsfx").onclick = e => { Snd.init(); Snd.toggle("sfx"); e.target.blur(); tools
 $("bmus").onclick = e => { Snd.init(); Snd.toggle("music"); e.target.blur(); tools(); };
 document.addEventListener("visibilitychange", () => { if (document.hidden && fighting() && !(V && V.net)) pause(); });
 
-resize(); buildArena(Math.min(2, Math.max(1, Math.min(innerWidth / VW, innerHeight / VH) * DPR * 1.3))); menu(); requestAnimationFrame(frame);
-if (document.fonts) document.fonts.load("900 21px Cinzel");
+resize(); buildArena(STAGE.q = Math.min(2, Math.max(1, Math.min(innerWidth / VW, innerHeight / VH) * DPR * 1.3))); menu(); requestAnimationFrame(frame);
+if (document.fonts) document.fonts.load('400 19px "Russo One"').then(() => buildArena(STAGE.q)).catch(() => {}); // repaint the signs once the lettering is here
 if (qs.has("debug")) window.__G = { G, NET, SAVE, INP, encounter, foe, reward, upCost, get B() { return B; }, get V() { return V; } };

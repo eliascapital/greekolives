@@ -9,43 +9,43 @@ const LANE = 30; // how far up or down the sand a swing still connects
 // light/heavy: w = wind-up, a = hitting, r = recovery (seconds), m = damage multiplier
 const TYPES = {
   murmillo: {
-    name: "Murmillo", kit: "Sword and tower shield", hp: 113, dmg: 10.1, spd: 152, armor: .1, reach: 66, block: .92, style: "slash",
+    name: "Murmillo", kit: "Energy sword and tower shield", hp: 113, dmg: 10.1, spd: 152, armor: .1, reach: 66, block: .92, style: "slash",
     light: { w: .16, a: .1, r: .22, m: 1 }, heavy: { w: .4, a: .13, r: .36, m: 2.1 },
     special: "Shield Bash", specialText: "Charge forward and stun them, even through a block.", cd: 7, sRange: [50, 215],
     plus: "Best block", minus: "Slow", bars: [4, 3, 2, 2]
   },
   retiarius: {
-    name: "Retiarius", kit: "Trident and net", hp: 106, dmg: 12.4, spd: 182, armor: 0, reach: 100, block: .55, style: "thrust",
+    name: "Retiarius", kit: "Shock trident and electric net", hp: 106, dmg: 12.4, spd: 182, armor: 0, reach: 100, block: .55, style: "thrust",
     light: { w: .2, a: .1, r: .26, m: 1 }, heavy: { w: .44, a: .13, r: .38, m: 2 },
-    special: "Net Throw", specialText: "Throw a net that traps them where they stand.", cd: 7.5, sRange: [70, 330],
+    special: "Shock Net", specialText: "Fire an electric net that traps them where they stand.", cd: 7.5, sRange: [70, 330],
     plus: "Longest reach", minus: "No armor", bars: [2, 3, 3, 5]
   },
   thraex: {
-    name: "Thraex", kit: "Curved blade and small shield", hp: 108, dmg: 12.2, spd: 186, armor: .04, reach: 64, block: .7, style: "slash", pierce: .5,
+    name: "Thraex", kit: "Curved energy blade", hp: 108, dmg: 12.2, spd: 186, armor: .04, reach: 64, block: .7, style: "slash", pierce: .5,
     light: { w: .15, a: .1, r: .2, m: 1 }, heavy: { w: .38, a: .13, r: .34, m: 2.1 },
-    special: "Leaping Slash", specialText: "Jump across the sand and slam down on everyone nearby.", cd: 7, sRange: [90, 250],
+    special: "Leaping Slash", specialText: "Jump across the court and slam down on everyone nearby.", cd: 7, sRange: [90, 250],
     plus: "Cuts past shields", minus: "Small shield", bars: [3, 4, 4, 2]
   },
   hoplomachus: {
-    name: "Hoplomachus", kit: "Spear and round shield", hp: 117, dmg: 11.1, spd: 165, armor: .07, reach: 92, block: .86, style: "thrust",
+    name: "Hoplomachus", kit: "Plasma spear and round shield", hp: 117, dmg: 11.1, spd: 165, armor: .07, reach: 92, block: .86, style: "thrust",
     light: { w: .19, a: .1, r: .25, m: 1 }, heavy: { w: .43, a: .13, r: .37, m: 2.05 },
-    special: "Javelin", specialText: "Hurl a javelin clean across the arena.", cd: 6.5, sRange: [130, 560],
+    special: "Plasma Bolt", specialText: "Throw a bolt of plasma clean across the arena.", cd: 6.5, sRange: [130, 560],
     plus: "Hits from far away", minus: "Weak up close", bars: [3, 3, 3, 4]
   },
   dimachaerus: {
-    name: "Dimachaerus", kit: "Two swords, no shield", hp: 104, dmg: 9.2, spd: 192, armor: .02, reach: 63, block: .5, style: "slash",
+    name: "Dimachaerus", kit: "Two energy swords", hp: 104, dmg: 9.2, spd: 192, armor: .02, reach: 63, block: .5, style: "slash",
     light: { w: .1, a: .08, r: .13, m: 1 }, heavy: { w: .32, a: .13, r: .3, m: 2.3 },
     special: "Whirlwind", specialText: "Spin with both blades and cut everyone around you.", cd: 7.5, sRange: [0, 85],
     plus: "Fast combos", minus: "Bad at blocking", bars: [2, 5, 4, 2]
   },
   cestus: {
-    name: "Cestus", kit: "Spiked fists", hp: 104, dmg: 7.5, spd: 204, armor: .05, reach: 50, block: .66, style: "punch",
+    name: "Cestus", kit: "Power fists", hp: 104, dmg: 7.5, spd: 204, armor: .05, reach: 50, block: .66, style: "punch",
     light: { w: .08, a: .07, r: .12, m: 1 }, heavy: { w: .3, a: .12, r: .28, m: 2.3 },
-    special: "Titan Uppercut", specialText: "Dash in and launch them off their feet.", cd: 6, sRange: [30, 150],
+    special: "Rocket Uppercut", specialText: "Dash in and launch them off their feet.", cd: 6, sRange: [30, 150],
     plus: "Fastest feet", minus: "Shortest reach", bars: [4, 3, 5, 1]
   },
   lion: {
-    name: "Lion", kit: "Teeth and claws", hp: 129, dmg: 14.4, spd: 225, armor: 0, reach: 60, block: 0, style: "claw", beast: true,
+    name: "Robo-Lion", kit: "Steel claws", hp: 129, dmg: 14.4, spd: 225, armor: 0, reach: 60, block: 0, style: "claw", beast: true,
     light: { w: .18, a: .1, r: .28, m: 1 }, heavy: { w: .36, a: .13, r: .4, m: 1.8 },
     special: "Pounce", specialText: "", cd: 5.5, sRange: [100, 270], bars: [3, 4, 5, 2]
   }
@@ -55,7 +55,7 @@ const HUMAN_TYPES = Object.keys(TYPES).filter(t => !TYPES[t].beast);
 const NAMES = ["Maximus", "Brutus", "Flamma", "Priscus", "Verus", "Crixus", "Gannicus", "Oenomaus", "Tetraites", "Rufus", "Cassius", "Drusus",
   "Nero", "Titus", "Lucius", "Marcus", "Varro", "Ajax", "Hector", "Leonidas", "Felix", "Magnus", "Vulcan", "Corvus", "Aquila", "Ursus", "Lupus", "Ferox",
   "Pugnax", "Celer", "Hermes", "Atlas", "Draco", "Cato", "Remus", "Romulus", "Silvanus", "Triton", "Orion", "Castor", "Pollux", "Nikos"];
-const LION_NAMES = ["Leo", "Nemea", "Simba Rex", "Goldmane", "Claws", "Hunger"];
+const LION_NAMES = ["Unit 9", "Chrome", "Growl-E", "Sparkmane", "Clawtron", "Gigabyte"];
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[(Math.random() * a.length) | 0];
