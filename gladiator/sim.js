@@ -9,43 +9,43 @@ const LANE = 30; // how far up or down the sand a swing still connects
 // light/heavy: w = wind-up, a = hitting, r = recovery (seconds), m = damage multiplier
 const TYPES = {
   murmillo: {
-    name: "Murmillo", kit: "Energy sword and tower shield", hp: 113, dmg: 10.1, spd: 152, armor: .1, reach: 66, block: .92, style: "slash",
+    name: "Murmillo", kit: "Sword and tower shield", hp: 113, dmg: 10.1, spd: 152, armor: .1, reach: 66, block: .92, style: "slash",
     light: { w: .16, a: .1, r: .22, m: 1 }, heavy: { w: .4, a: .13, r: .36, m: 2.1 },
     special: "Shield Bash", specialText: "Charge forward and stun them, even through a block.", cd: 7, sRange: [50, 215],
     plus: "Best block", minus: "Slow", bars: [4, 3, 2, 2]
   },
   retiarius: {
-    name: "Retiarius", kit: "Shock trident and electric net", hp: 106, dmg: 12.4, spd: 182, armor: 0, reach: 100, block: .55, style: "thrust",
+    name: "Retiarius", kit: "Trident and net", hp: 106, dmg: 12.4, spd: 182, armor: 0, reach: 100, block: .55, style: "thrust",
     light: { w: .2, a: .1, r: .26, m: 1 }, heavy: { w: .44, a: .13, r: .38, m: 2 },
-    special: "Shock Net", specialText: "Fire an electric net that traps them where they stand.", cd: 7.5, sRange: [70, 330],
+    special: "Net Throw", specialText: "Throw a net that traps them where they stand.", cd: 7.5, sRange: [70, 330],
     plus: "Longest reach", minus: "No armor", bars: [2, 3, 3, 5]
   },
   thraex: {
-    name: "Thraex", kit: "Curved energy blade", hp: 108, dmg: 12.2, spd: 186, armor: .04, reach: 64, block: .7, style: "slash", pierce: .5,
+    name: "Thraex", kit: "Curved blade and small shield", hp: 108, dmg: 12.2, spd: 186, armor: .04, reach: 64, block: .7, style: "slash", pierce: .5,
     light: { w: .15, a: .1, r: .2, m: 1 }, heavy: { w: .38, a: .13, r: .34, m: 2.1 },
-    special: "Leaping Slash", specialText: "Jump across the court and slam down on everyone nearby.", cd: 7, sRange: [90, 250],
+    special: "Leaping Slash", specialText: "Jump across the sand and slam down on everyone nearby.", cd: 7, sRange: [90, 250],
     plus: "Cuts past shields", minus: "Small shield", bars: [3, 4, 4, 2]
   },
   hoplomachus: {
-    name: "Hoplomachus", kit: "Plasma spear and round shield", hp: 117, dmg: 11.1, spd: 165, armor: .07, reach: 92, block: .86, style: "thrust",
+    name: "Hoplomachus", kit: "Spear and round shield", hp: 117, dmg: 11.1, spd: 165, armor: .07, reach: 92, block: .86, style: "thrust",
     light: { w: .19, a: .1, r: .25, m: 1 }, heavy: { w: .43, a: .13, r: .37, m: 2.05 },
-    special: "Plasma Bolt", specialText: "Throw a bolt of plasma clean across the arena.", cd: 6.5, sRange: [130, 560],
+    special: "Javelin", specialText: "Hurl a javelin clean across the arena.", cd: 6.5, sRange: [130, 560],
     plus: "Hits from far away", minus: "Weak up close", bars: [3, 3, 3, 4]
   },
   dimachaerus: {
-    name: "Dimachaerus", kit: "Two energy swords", hp: 104, dmg: 9.2, spd: 192, armor: .02, reach: 63, block: .5, style: "slash",
+    name: "Dimachaerus", kit: "Two swords, no shield", hp: 104, dmg: 9.2, spd: 192, armor: .02, reach: 63, block: .5, style: "slash",
     light: { w: .1, a: .08, r: .13, m: 1 }, heavy: { w: .32, a: .13, r: .3, m: 2.3 },
     special: "Whirlwind", specialText: "Spin with both blades and cut everyone around you.", cd: 7.5, sRange: [0, 85],
     plus: "Fast combos", minus: "Bad at blocking", bars: [2, 5, 4, 2]
   },
   cestus: {
-    name: "Cestus", kit: "Power fists", hp: 104, dmg: 7.5, spd: 204, armor: .05, reach: 50, block: .66, style: "punch",
+    name: "Cestus", kit: "Spiked fists", hp: 104, dmg: 7.5, spd: 204, armor: .05, reach: 50, block: .66, style: "punch",
     light: { w: .08, a: .07, r: .12, m: 1 }, heavy: { w: .3, a: .12, r: .28, m: 2.3 },
-    special: "Rocket Uppercut", specialText: "Dash in and launch them off their feet.", cd: 6, sRange: [30, 150],
+    special: "Titan Uppercut", specialText: "Dash in and launch them off their feet.", cd: 6, sRange: [30, 150],
     plus: "Fastest feet", minus: "Shortest reach", bars: [4, 3, 5, 1]
   },
   lion: {
-    name: "Robo-Lion", kit: "Steel claws", hp: 129, dmg: 14.4, spd: 225, armor: 0, reach: 60, block: 0, style: "claw", beast: true,
+    name: "Lion", kit: "Teeth and claws", hp: 129, dmg: 14.4, spd: 225, armor: 0, reach: 60, block: 0, style: "claw", beast: true,
     light: { w: .18, a: .1, r: .28, m: 1 }, heavy: { w: .36, a: .13, r: .4, m: 1.8 },
     special: "Pounce", specialText: "", cd: 5.5, sRange: [100, 270], bars: [3, 4, 5, 2]
   }
@@ -55,7 +55,7 @@ const HUMAN_TYPES = Object.keys(TYPES).filter(t => !TYPES[t].beast);
 const NAMES = ["Maximus", "Brutus", "Flamma", "Priscus", "Verus", "Crixus", "Gannicus", "Oenomaus", "Tetraites", "Rufus", "Cassius", "Drusus",
   "Nero", "Titus", "Lucius", "Marcus", "Varro", "Ajax", "Hector", "Leonidas", "Felix", "Magnus", "Vulcan", "Corvus", "Aquila", "Ursus", "Lupus", "Ferox",
   "Pugnax", "Celer", "Hermes", "Atlas", "Draco", "Cato", "Remus", "Romulus", "Silvanus", "Triton", "Orion", "Castor", "Pollux", "Nikos"];
-const LION_NAMES = ["Unit 9", "Chrome", "Growl-E", "Sparkmane", "Clawtron", "Gigabyte"];
+const LION_NAMES = ["Leo", "Nemea", "Simba Rex", "Goldmane", "Claws", "Hunger"];
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[(Math.random() * a.length) | 0];
@@ -71,7 +71,7 @@ function makeFighter(o) {
     skill: o.skill === undefined ? .5 : o.skill, ctl: o.ctl || "ai", scale: o.scale || 1, boss: !!o.boss, look: o.look === undefined ? (Math.random() * 1e6) | 0 : o.look,
     x: 0, y: 0, z: 0, face: 1, vx: 0, vy: 0, mvx: 0, mvy: 0,
     state: "idle", t: 0, dur: 0, act: 0, alt: 0, hits: null, want: null, wantT: 0, in: { mx: 0, my: 0, b: false },
-    inv: 0, poise: 0, root: 0, flash: 0, parry: 0, exhausted: 0, kills: 0
+    fav: 0, lastMove: "", pow: 0, fast: 0, inv: 0, poise: 0, root: 0, flash: 0, parry: 0, exhausted: 0, kills: 0
   };
   f.maxhp = Math.round(T.hp * (1 + .07 * L) * (1 + .12 * u("hp")) * (o.hpMul || 1));
   f.hp = f.maxhp;
@@ -93,7 +93,7 @@ const gap = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.7);
 
 class World {
   constructor(fighters, opt = {}) {
-    this.f = fighters; this.p = []; this.ev = []; this.t = 0; this.done = false; this.winner = null;
+    this.f = fighters; this.p = []; this.gifts = []; this.ev = []; this.t = 0; this.done = false; this.winner = null;
     this.quiet = !!opt.quiet; this.rage = opt.rage || 45;
     this.place();
   }
@@ -156,16 +156,33 @@ class World {
     for (const e of this.f) if (e.team !== f.team && e.state !== "dead" && (!front || facing(f, e))) { const d = gap(f, e); if (d < bd) { bd = d; best = e; } }
     return best;
   }
+  // The crowd: show off with different moves and perfect blocks and they cheer for you.
+  // Doing the same move twice in a row bores them. A full cheer bar gets you a gift, but anyone can grab it.
+  cheer(f, move, n) {
+    if (move) { if (move === f.lastMove) n *= .3; f.lastMove = move; }
+    f.fav += n * (this.f.length > 6 ? .45 : 1) * (f.boss ? .6 : 1); this.emit("cheer", { id: f.id, n });
+    if (f.fav < 100 || this.done) return;
+    f.fav = 0; if (this.gifts.length >= 3) return;
+    const kind = f.hp < f.maxhp * .45 && Math.random() < .6 ? "bread" : pick(["bread", "laurel", "sandals"]);
+    const g = { kind, x: f.x + rnd(-120, 120), y: clamp(f.y + rnd(-50, 50), ARENA.y - ARENA.ry * .75, ARENA.y + ARENA.ry * .85), z: 380, life: 9, state: "" };
+    this.bound(g); this.gifts.push(g); this.emit("gift", { x: g.x, y: g.y, id: f.id, kind });
+  }
+  grab(f, g) {
+    if (g.kind === "bread") f.hp = Math.min(f.maxhp, f.hp + f.maxhp * .22); else if (g.kind === "laurel") f.pow = 7; else { f.fast = 7; f.st = f.maxst; }
+    g.life = 0; this.emit("grab", { x: f.x, y: f.y, id: f.id, kind: g.kind });
+  }
   hurt(a, d, dmg, o = {}) {
     if (d.state === "dead" || d.inv > 0) return false;
     const heavy = !!o.heavy, dir = o.dir || Math.sign(d.x - a.x) || 1, Td = TYPES[d.type];
     if (this.t > this.rage) dmg *= 1 + (this.t - this.rage) * .06; // long fights turn deadly
+    if (a.pow > 0) dmg *= 1.4;
     dmg *= rnd(.92, 1.08) * (1 - d.armor);
     let blocked = false;
     if (d.state === "block" && !o.unblockable && dir * d.face < 0) {
       if (d.t < .16 && d.parry <= 0 && !o.ranged) { // perfect block
         d.parry = .8; d.st = Math.min(d.maxst, d.st + 20);
         this.set(a, "stun", .75); a.poise = 1.2;
+        this.cheer(d, "parry", 42);
         this.emit("parry", { x: (a.x + d.x) / 2, y: d.y });
         return true;
       }
@@ -176,10 +193,11 @@ class World {
       if (d.st <= 0) { d.st = 0; this.set(d, "stun", 1); d.poise = 1.3; this.emit("break", { x: d.x, y: d.y }); }
     }
     d.hp -= dmg; d.flash = .12;
+    if (!blocked) { const m = a.state === "heavy" || a.state === "light" ? a.state : "special"; this.cheer(a, m, m === "light" ? 14 : m === "heavy" ? 26 : 24); }
     d.vx += dir * (blocked ? 90 : heavy ? 260 : 110) * (o.push || 1) / d.scale;
     this.emit(blocked ? "clang" : "hit", { x: d.x - dir * 8, y: d.y, z: 58 * d.scale, n: Math.max(1, Math.round(dmg)), h: heavy, dir, id: d.id });
     if (d.hp <= 0) {
-      d.hp = 0; a.kills++; this.set(d, "dead", 0); d.z = 0; d.fallDir = dir;
+      d.hp = 0; a.kills++; this.cheer(a, "", 30); this.set(d, "dead", 0); d.z = 0; d.fallDir = dir;
       this.emit("death", { x: d.x, y: d.y, id: d.id, by: a.id, name: d.name });
     } else if (!blocked && (o.stun || d.poise <= 0) && !(d.boss && !heavy && !o.stun)) {
       const s = o.stun || (heavy ? .42 : .2);
@@ -258,6 +276,12 @@ class World {
       }
     }
     this.p = this.p.filter(p => p.life > 0);
+    for (const g of this.gifts) {
+      if (g.z > 0) { g.z -= 460 * dt; continue; }
+      g.life -= dt; if (g.life <= 0) continue;
+      for (const f of L) if (f.state !== "dead" && !TYPES[f.type].beast && f.z < 10 && Math.abs(f.x - g.x) < 30 && Math.abs(f.y - g.y) < 20) { this.grab(f, g); break; }
+    }
+    this.gifts = this.gifts.filter(g => g.life > 0);
     if (!this.done) {
       const alive = new Set(); for (const f of L) if (f.state !== "dead") alive.add(f.team);
       if (alive.size <= 1) { this.done = true; this.winner = alive.size ? [...alive][0] : null; this.emit("end", {}); }
@@ -271,6 +295,8 @@ class World {
     f.inv -= dt; f.poise -= dt; f.parry -= dt; f.exhausted -= dt; f.wantT -= dt;
     if (f.cd > 0) f.cd = Math.max(0, f.cd - dt);
     if (f.root > 0) f.root -= dt;
+    if (f.pow > 0) f.pow -= dt;
+    if (f.fast > 0) { f.fast -= dt; f.st = Math.min(f.maxst, f.st + 60 * dt); }
     if (f.ctl === "ai") this.think(f, dt);
     const T = TYPES[f.type], I = f.in;
     f.mvx = f.mvy = 0;
@@ -281,7 +307,7 @@ class World {
       if (f.want && canAct && !this.done) { const k = f.want; f.want = null; if (this.start(f, k)) return; }
       if (I.b && canAct && T.block && f.st > 0) { if (f.state !== "block") this.set(f, "block"); }
       else if (f.state === "block") this.set(f, "idle");
-      let m = Math.hypot(I.mx, I.my), s = f.spd * (f.state === "block" ? .42 : 1) * (f.root > 0 ? 0 : 1);
+      let m = Math.hypot(I.mx, I.my), s = f.spd * (f.fast > 0 ? 1.4 : 1) * (f.state === "block" ? .42 : 1) * (f.root > 0 ? 0 : 1);
       if (m > .01) {
         if (m < 1) m = 1;
         f.mvx = I.mx / m * s; f.mvy = I.my / m * s * .62;
@@ -332,6 +358,10 @@ class World {
     a.t = rnd(.07, .16) + (1 - f.skill) * .12;
     if (f.st < 18 && a.back <= 0 && Math.random() < .3 + f.skill * .4) a.back = rnd(.5, 1.1);
     if (a.back > 0) { I.mx = ax < 190 ? -dir : 0; I.my = clamp(-dy / 60, -.4, .4); return; }
+    if (!T.beast && !near) { // go for a gift if it is closer than the fight
+      let g = null, gd = 240; for (const q of this.gifts) { const k = gap(f, q); if (q.z < 200 && k < gd && !(q.kind === "bread" && f.hp > f.maxhp * .85)) { gd = k; g = q; } }
+      if (g && Math.random() < .35 + f.skill * .6) { I.mx = Math.abs(g.x - f.x) > 8 ? clamp((g.x - f.x) / 30, -1, 1) : 0; I.my = clamp((g.y - f.y) / 18, -1, 1); return; }
+    }
     const goal = reach * .82;
     const inLane = Math.abs(dy) < 17;
     // walk up beside the target, then line up with it

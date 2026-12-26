@@ -23,7 +23,7 @@ function show(html, cls = "dim", wrap = "") {
 }
 function hide() { ui.className = ""; ui.innerHTML = ""; if (document.activeElement) document.activeElement.blur(); }
 function on(id, fn) { const e = $(id); if (e) e.onclick = () => { Snd.init(); Snd.play("click"); fn(e); }; }
-function banner(text, sub = "", ms = 1300) { const b = $("banner"); b.innerHTML = esc(text) + (sub ? `<small>${esc(sub)}</small>` : ""); b.classList.add("on"); clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.remove("on"), ms); }
+function banner(text, sub = "", ms = 1300) { const b = $("banner"); b.innerHTML = esc(text).replace(/\d+/g, '<span class="n">$&</span>') + (sub ? `<small>${esc(sub)}</small>` : ""); b.classList.add("on"); clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.remove("on"), ms); }
 function portrait(k, type, team, up, o = {}) {
   k.width = k.height = 240; const c = k.getContext("2d"), f = makeFighter({ type, team, up, look: 2 + HUMAN_TYPES.indexOf(type) * 7, boss: k.dataset.boss === "1" });
   f.x = TYPES[type].beast ? 112 : 108; f.y = 212; f.scale = (TYPES[type].beast ? 1.35 : 1.52) / depth(212); f.cd = 0; drawFighter(c, f, 1.3);
@@ -66,7 +66,7 @@ function keyTable(two) { return `<div class="keys" style="grid-template-columns:
 function howTo(back) {
   show(`<div class="panel"><h2 style="font-size:2.2rem;margin-bottom:1rem">Controls</h2>
     <div style="display:flex;gap:3rem;flex-wrap:wrap"><div><h3>Playing alone or online</h3><br>${keyTable(false)}</div><div><h3>Two on one keyboard</h3><br>${keyTable(true)}</div></div>
-    <p style="max-width:52rem">Block at the very last moment for a perfect block, which stuns your attacker. Blocking, dodging and swinging all use stamina, the thin yellow bar. Game controllers work too. Esc pauses, M turns the music off.</p>
+    <p style="max-width:52rem"><b>Win over the crowd:</b> mix up your moves and do perfect blocks to fill the orange Cheers bar. When it fills up, the crowd throws in a gift: bread heals you, a gold laurel makes you hit harder, and winged sandals make you faster. Anyone can grab it, so be quick! Using the same move again and again bores the crowd.</p><p style="max-width:52rem">Block at the very last moment for a perfect block, which stuns your attacker. Blocking, dodging and swinging all use stamina, the yellow bar. Game controllers work too. Esc pauses, M turns the music off.</p>
     <button id="back">Back</button></div>`); on("back", back); tools();
 }
 
@@ -121,7 +121,7 @@ function betScreen() {
   ui.querySelectorAll("[data-set]").forEach(b => b.onclick = () => { Snd.init(); Snd.play("click"); const s = b.dataset.set; B.stake = s === "all" ? SAVE.coins : s === "half" ? Math.max(10, Math.floor(SAVE.coins / 2)) : 10; B.fresh = s === "min"; betScreen(); });
   on("skip", () => { B.gift = false; newMatch(); }); on("go", betGo); tools();
 }
-const plural = k => ({ murmillo: "Murmillones", retiarius: "Retiarii", thraex: "Thraeces", hoplomachus: "Hoplomachi", dimachaerus: "Dimachaeri", cestus: "Cestus fighters", lion: "Robo-Lions" }[k]);
+const plural = k => ({ murmillo: "Murmillones", retiarius: "Retiarii", thraex: "Thraeces", hoplomachus: "Hoplomachi", dimachaerus: "Dimachaeri", cestus: "Cestus fighters", lion: "Lions" }[k]);
 function betGo() {
   if (B.team === null || !B.odds || B.stake > SAVE.coins || G.phase !== "pick") return;
   B.gift = false; B.before = SAVE.coins; SAVE.coins -= B.stake; save(); // paid up front, so closing the page can't undo a loss
@@ -198,8 +198,8 @@ function careerEnd(w) {
   const pay = won ? reward(n) : Math.round(reward(n) * .3 / 5) * 5; c.gold += pay; const old = titleOf(n); if (won) c.n++; save();
   Snd.play(won ? "horn" : "lose"); const t2 = titleOf(c.n), free = won && n === 25;
   show(`<div class="panel" style="text-align:center;max-width:44rem"><h2 style="font-size:3rem">${free ? "Freedom!" : won ? "Victory" : "Defeated"}</h2>
-    <p style="font-size:1.35rem">${free ? "The Emperor sets you free, but Rome wants more." : won ? (n % 5 === 0 ? "The crowd chants your name. The boss is beaten." : "The crowd roars for you.") : "The medics patch you up. Train and try that fight again."}</p>
-    ${t2 !== old ? `<p class="cz" style="font-size:1.4rem;color:var(--gold)">New rank: ${t2}</p>` : ""}<p><span class="coin">+${fmt(pay)}</span></p>
+    <p style="font-size:1.35rem">${free ? "The Emperor hands you the wooden sword. You are free, but Rome wants more." : won ? (n % 5 === 0 ? "The crowd chants your name. The boss is beaten." : "The crowd roars for you.") : "The crowd spares you. Train up and try that fight again."}</p>
+    ${t2 !== old ? `<p class="cz" style="font-size:1.4rem;color:#b84a14">New rank: ${t2}</p>` : ""}<p><span class="coin">+${fmt(pay)}</span></p>
     <div class="row"><button class="big" id="go">Train</button>${won ? "" : `<button id="retry">Fight again</button>`}<button class="alt" id="quit">Main menu</button></div></div>`);
   on("go", () => school()); on("retry", careerFight); on("quit", menu); tools();
 }
@@ -239,7 +239,7 @@ function roundShow(w, over) {
   buildHud(); if (!over) { banner(w === null ? "Draw" : V.names[w] + " takes it", V.wins.join(" - "), 1900); return; }
   const mine = V.net ? (V.net === "host" ? 0 : 1) : null; V.again = [false, false];
   Snd.play(mine === null || mine === w ? "horn" : "lose");
-  show(`<div class="panel" style="text-align:center"><h2 style="font-size:3rem">${mine === null ? esc(V.names[w]) + " wins" : mine === w ? "You win" : "You lose"}</h2><p style="font-size:1.6rem" class="cz">${V.wins.join(" - ")}</p>
+  show(`<div class="panel" style="text-align:center"><h2 style="font-size:3rem">${mine === null ? esc(V.names[w]) + " wins" : mine === w ? "You win" : "You lose"}</h2><p style="font-size:1.6rem" class="n">${V.wins.join(" - ")}</p>
     ${V.net ? `<p>Change gladiator for the rematch:</p><div class="row" style="margin-bottom:1rem">${HUMAN_TYPES.map(t => `<button class="${VS.a === t ? "" : "alt"}" data-type="${t}">${TYPES[t].name}</button>`).join("")}</div>` : ""}
     <div class="row"><button class="big" id="again">Rematch</button>${V.net ? "" : `<button id="chg">Change gladiators</button>`}<button class="alt" id="quit">Main menu</button></div><p id="nmsg" style="font-weight:700"></p></div>`);
   ui.querySelectorAll("[data-type]").forEach(b => b.onclick = () => { if ($("again").disabled) return; VS.a = b.dataset.type; Snd.play("click"); ui.querySelectorAll("[data-type]").forEach(x => x.classList.toggle("alt", x !== b)); });
@@ -264,7 +264,7 @@ function netLost() { if (!NET.role) return; netStop(); demo(); VS.tab = "online"
 const cleanUp = u => { const o = {}; for (const [k] of UPS) o[k] = clamp(Math.floor(+((u || {})[k])) || 0, 0, UPMAX); return o; };
 const cleanType = t => HUMAN_TYPES.includes(t) ? t : "murmillo";
 async function netHost(tries = 0) {
-  nmsg("Opening a room..."); try { await loadPeer(); } catch (e) { nmsg("Couldn't load online play. Check your internet and try again."); return; }
+  nmsg("Opening the gates..."); try { await loadPeer(); } catch (e) { nmsg("Couldn't load online play. Check your internet and try again."); return; }
   netStop(); const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ", code = Array.from({ length: 4 }, () => pick([...abc])).join(""), peer = new Peer(roomId(code), peerOptions()); NET.peer = peer;
   peer.on("open", () => { if (NET.peer !== peer) return; show(`<div class="panel" style="text-align:center"><h2>Room code</h2><div class="code" id="room">${code}</div><p>Your friend opens 1v1, picks Online, types this code and presses Join.<br>The fight starts as soon as they join.</p><button class="alt" id="back">Cancel</button></div>`); on("back", () => { netStop(); versusScreen(); }); tools(); });
   peer.on("error", e => { if (NET.peer !== peer || NET.role) return; if (e.type === "unavailable-id" && tries < 5) return netHost(tries + 1); netStop(); versusScreen("Online play isn't reachable right now (" + e.type + "). Your network may block it."); });
@@ -300,7 +300,7 @@ async function netJoin(raw) {
 const ST = ["idle", "light", "heavy", "special", "block", "dodge", "stun", "dead"], r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 1000) / 1000;
 function snapshot() {
   const w = G.world;
-  send({ t: "s", c: r1(w.t), ph: G.phase, f: w.f.map(f => [r1(f.x), r1(f.y), r1(f.z), f.face, r1(f.hp), r1(f.st), ST.indexOf(f.state), r2(f.t), r2(f.dur), r2(f.cd), f.act, f.alt, r2(f.root), r1(f.mvx), r1(f.mvy), f.fired || 0, r1(f.dvx || 0)]), p: w.p.map(p => [p.kind, r1(p.x), r1(p.y), r1(p.vx), r1(p.vy), r2(p.t)]), e: NET.ev || [] });
+  send({ t: "s", c: r1(w.t), ph: G.phase, f: w.f.map(f => [r1(f.x), r1(f.y), r1(f.z), f.face, r1(f.hp), r1(f.st), ST.indexOf(f.state), r2(f.t), r2(f.dur), r2(f.cd), f.act, f.alt, r2(f.root), r1(f.mvx), r1(f.mvy), f.fired || 0, r1(f.dvx || 0), r1(f.fav), r1(f.pow), r1(f.fast)]), g: w.gifts.map(g => [g.kind, r1(g.x), r1(g.y), r1(g.z), r1(g.life)]), p: w.p.map(p => [p.kind, r1(p.x), r1(p.y), r1(p.vx), r1(p.vy), r2(p.t)]), e: NET.ev || [] });
   NET.ev = [];
 }
 function guestGot(m) {
@@ -314,7 +314,8 @@ function guestGot(m) {
   else if (m.t === "s") {
     const w = G.world; w.t = m.c; if (G.phase !== "over" || m.ph !== "fight") G.phase = m.ph;
     m.f.forEach((a, i) => { const f = w.f[i], st = ST[a[6]];
-      f.tx = a[0]; f.ty = a[1]; f.tz = a[2]; f.face = a[3]; f.hp = a[4]; f.st = a[5]; if (st !== f.state || a[10] !== f.act || Math.abs(a[7] - f.t) > .1) f.t = a[7]; f.state = st; f.dur = a[8]; f.cd = a[9]; f.act = a[10]; f.alt = a[11]; f.root = a[12]; f.mvx = a[13]; f.mvy = a[14]; f.fired = a[15]; f.dvx = a[16]; });
+      f.tx = a[0]; f.ty = a[1]; f.tz = a[2]; f.face = a[3]; f.hp = a[4]; f.st = a[5]; if (st !== f.state || a[10] !== f.act || Math.abs(a[7] - f.t) > .1) f.t = a[7]; f.state = st; f.dur = a[8]; f.cd = a[9]; f.act = a[10]; f.alt = a[11]; f.root = a[12]; f.mvx = a[13]; f.mvy = a[14]; f.fired = a[15]; f.dvx = a[16]; f.fav = a[17]; f.pow = a[18]; f.fast = a[19]; });
+    w.gifts = m.g.map(g => ({ kind: g[0], x: g[1], y: g[2], z: g[3], life: g[4] }));
     w.p = m.p.map(p => ({ kind: p[0], x: p[1], y: p[2], vx: p[3], vy: p[4], t: p[5], life: 1 })); w.ev.push(...m.e);
   } else if (m.t === "end") { V.wins = m.wins; roundShow(m.w, m.over); }
 }
@@ -332,8 +333,8 @@ function buildHud() {
   const w = G.world, teams = [...new Set(w.f.map(f => f.team))]; hud.className = "on";
   const side = (t, i) => { const l = w.f.filter(f => f.team === t), solo = l.length === 1 && G.mode !== "bet";
     const nm = G.mode === "bet" ? TEAMS[t].name + (B.team === t ? " (your bet)" : "") : solo ? l[0].name + (V && V.net && l[0].me ? " (you)" : "") : "Rivals";
-    return `<div class="side ${i % 2 && teams.length === 2 ? "r" : ""}" data-side="${t}"><div class="nm"><span>${esc(nm)}</span><span class="cnt">${V ? "●".repeat(V.wins[t]) + "○".repeat(Math.max(0, 2 - V.wins[t])) : ""}</span></div><div class="bar"><i class="lag"></i><i class="hp" style="background:${TEAMS[t].c}"></i></div>${solo ? `<div class="bar sm"><i></i></div><div class="bar sp"><i></i></div>` : ""}</div>`; };
-  const h = teams.map(side); if (teams.length === 2) h.splice(1, 0, `<div id="clock"></div>`); hud.innerHTML = h.join(""); hudRefs = [...hud.querySelectorAll(".side")].map(e => ({ t: +e.dataset.side, hp: e.querySelector(".hp"), lag: e.querySelector(".lag"), st: e.querySelector(".sm i"), sp: e.querySelector(".sp i"), cnt: e.querySelector(".cnt") }));
+    return `<div class="side ${i % 2 && teams.length === 2 ? "r" : ""}" data-side="${t}"><div class="nm"><span>${esc(nm)}</span><span class="cnt">${V ? "●".repeat(V.wins[t]) + "○".repeat(Math.max(0, 2 - V.wins[t])) : ""}</span></div><div class="bar"><i class="lag"></i><i class="hp" style="background:${TEAMS[t].c}"></i></div>${solo ? `<div class="bar sm"><i></i><b>Stamina</b></div><div class="bar sp"><i></i><b>Special</b></div><div class="bar cr"><i></i><b>Cheers</b></div>` : ""}</div>`; };
+  const h = teams.map(side); if (teams.length === 2) h.splice(1, 0, `<div id="clock"></div>`); hud.innerHTML = h.join(""); hudRefs = [...hud.querySelectorAll(".side")].map(e => ({ t: +e.dataset.side, hp: e.querySelector(".hp"), lag: e.querySelector(".lag"), st: e.querySelector(".sm i"), sp: e.querySelector(".sp i"), cr: e.querySelector(".cr i"), cnt: e.querySelector(".cnt") }));
 }
 let hudRefs = [];
 function drawHud() {
@@ -341,7 +342,7 @@ function drawHud() {
   for (const r of hudRefs) {
     let hp = 0, mx = 0, n = 0, one = null; for (const f of w.f) if (f.team === r.t) { hp += f.hp; mx += f.maxhp; n += f.state !== "dead"; one = f; }
     const s = `scaleX(${clamp(hp / mx, 0, 1).toFixed(3)})`; if (r.was !== s) { r.was = s; r.hp.style.transform = r.lag.style.transform = s; }
-    if (r.st) { r.st.style.transform = `scaleX(${clamp(one.st / one.maxst, 0, 1).toFixed(3)})`; r.sp.style.transform = `scaleX(${clamp(1 - one.cd / one.cdMax, 0, 1).toFixed(3)})`; r.sp.parentNode.classList.toggle("rdy", one.cd <= 0); }
+    if (r.st) { r.st.style.transform = `scaleX(${clamp(one.st / one.maxst, 0, 1).toFixed(3)})`; r.sp.style.transform = `scaleX(${clamp(1 - one.cd / one.cdMax, 0, 1).toFixed(3)})`; r.sp.parentNode.classList.toggle("rdy", one.cd <= 0); r.cr.style.transform = `scaleX(${clamp(one.fav / 100, 0, 1).toFixed(3)})`; }
     if (!V && r.n !== n) { r.n = n; r.cnt.textContent = G.mode === "bet" || w.f.length > 2 ? n + " standing" : ""; }
   }
   const c = $("clock"); if (c) { const t = Math.floor(w.t); if (c.dataset.t !== String(t)) { c.dataset.t = t; c.textContent = t; } }
@@ -356,11 +357,11 @@ function events(w) {
     const s = k => { if (!quiet) Snd.play(k); };
     if (e.k === "swing") s(e.h ? "heavy" : "swing");
     else if (e.k === "hit") {
-      s(e.h ? "smash" : "hit"); burst(e.x, e.y, e.z, e.h ? 12 : 6, "#fff3a0", 260); burst(e.x, e.y, e.z, e.h ? 7 : 4, "#ff9d2e", 190, 500); FX.push({ k: "ring", x: e.x, y: e.y, z: e.z, t: 0, life: .16, size: e.h ? 34 : 20 });
+      s(e.h ? "smash" : "hit"); burst(e.x, e.y, e.z, e.h ? 12 : 6, "#ffe08a", 260); burst(e.x, e.y, e.z, e.h ? 7 : 4, "#c33a22", 170, 600); FX.push({ k: "ring", x: e.x, y: e.y, z: e.z, t: 0, life: .16, size: e.h ? 34 : 20 });
       if (w.f.length <= 6 || e.h) FX.push({ k: "n", x: e.x + rnd(-8, 8), y: e.y, z: e.z + 46, t: 0, life: .75, txt: e.n, big: e.h });
       if (e.h && (mine(e.id) || w.f.length <= 4)) { G.stop = .06; G.shake = Math.max(G.shake, 7); } G.hype = Math.min(1, G.hype + (e.h ? .25 : .07));
       const f = w.f.find(q => q.id === e.id); if (f) f.flash = .1;
-    } else if (e.k === "clang") { s("clang"); burst(e.x, e.y, e.z, 8, "#9af0ff", 300, 400, .3, 2.4); }
+    } else if (e.k === "clang") { s("clang"); burst(e.x, e.y, e.z, 8, "#fff6cf", 300, 400, .3, 2.4); }
     else if (e.k === "parry") { s("parry"); burst(e.x, e.y, 66, 18, "#fff", 380, 300, .4); FX.push({ k: "ring", x: e.x, y: e.y, z: 66, t: 0, life: .3, size: 64 }); if (w.f.length <= 6) word(e, "Perfect block!"); G.stop = .09; G.hype = 1; Snd.cheer(quiet ? 0 : .7); }
     else if (e.k === "break") { s("smash"); word(e, "Guard broken!"); }
     else if (e.k === "dodge") { s("dodge"); dust(e.x, e.y, 5); }
@@ -368,6 +369,8 @@ function events(w) {
     else if (e.k === "throw") s("throw"); else if (e.k === "net") s("net");
     else if (e.k === "slam") { s("slam"); dust(e.x, e.y, 14, 1.5); G.shake = Math.max(G.shake, 9); }
     else if (e.k === "death") { s("death"); dust(e.x, e.y, 9, 1.2); G.hype = 1; if (!quiet) Snd.cheer(.8, .9); }
+    else if (e.k === "gift") { if (!quiet) { Snd.play("throw"); Snd.cheer(.9, 1.1); } G.hype = 1; if (w.f.length <= 6) FX.push({ k: "w", x: e.x, y: e.y, z: 70, t: 0, life: 1.3, txt: "The crowd throws a gift!" }); }
+    else if (e.k === "grab") { s("buy"); burst(e.x, e.y, 60, 14, GIFT_GLOW[e.kind], 260, 300, .6, 4); word(e, { bread: "Healed!", laurel: "Stronger!", sandals: "Faster!" }[e.kind]); }
     else if (e.k === "end" && !quiet) { G.slow = .7; Snd.cheer(1, 2.2); }
   }
   w.ev.length = 0;
@@ -377,9 +380,9 @@ function drawFx(c, dt) {
   for (const p of FX) {
     p.t += dt; const q = p.t / p.life; if (q >= 1) continue; const d = depth(p.y);
     if (p.k === "p") { p.x += p.vx * dt; p.z += p.vz * dt; p.vz -= p.g * dt; if (p.z < 0) { p.z = 0; p.vx *= .8; } c.globalAlpha = 1 - q * q; c.fillStyle = p.col; c.fillRect(p.x - p.size / 2, p.y - p.z * d - p.size / 2, p.size, p.size); }
-    else if (p.k === "d") { p.x += p.vx * dt; p.z += p.vz * dt; c.globalAlpha = (1 - q) * .5; c.fillStyle = "#dff6ff"; c.beginPath(); c.arc(p.x, p.y - p.z, p.size * (.6 + q), 0, 7); c.fill(); }
+    else if (p.k === "d") { p.x += p.vx * dt; p.z += p.vz * dt; c.globalAlpha = (1 - q) * .5; c.fillStyle = "#fff3d0"; c.beginPath(); c.arc(p.x, p.y - p.z, p.size * (.6 + q), 0, 7); c.fill(); }
     else if (p.k === "ring") { c.globalAlpha = 1 - q; c.strokeStyle = "#fff"; c.lineWidth = 5 * (1 - q) + 1; c.beginPath(); c.arc(p.x, p.y - p.z * d, p.size * (.3 + q), 0, 7); c.stroke(); }
-    else { c.globalAlpha = q > .7 ? (1 - q) / .3 : 1; const w = p.k === "w"; c.font = w ? '400 19px "Russo One",Impact,sans-serif' : `800 ${p.big ? 30 : 20}px "Exo 2",Verdana,sans-serif`; c.textAlign = "center"; c.lineWidth = 5; c.lineJoin = "round"; c.strokeStyle = INK; const y = p.y - p.z * d - ease(q) * 34; c.strokeText(p.txt, p.x, y); c.fillStyle = w ? "#c8f542" : p.big ? "#ffb347" : "#fff"; c.fillText(p.txt, p.x, y); }
+    else { c.globalAlpha = q > .7 ? (1 - q) / .3 : 1; const w = p.k === "w"; c.font = w ? '400 25px "Caesar Dressing",Georgia,serif' : `800 ${p.big ? 30 : 20}px "Alegreya Sans",Verdana,sans-serif`; c.textAlign = "center"; c.lineWidth = 5; c.lineJoin = "round"; c.strokeStyle = INK; const y = p.y - p.z * d - ease(q) * 34; c.strokeText(p.txt, p.x, y); c.fillStyle = w ? "#ffd84a" : p.big ? "#ffb347" : "#fff"; c.fillText(p.txt, p.x, y); }
   }
   c.globalAlpha = 1; for (let i = FX.length - 1; i >= 0; i--) if (FX[i].t >= FX[i].life) FX.splice(i, 1);
 }
@@ -397,7 +400,7 @@ function render(dt) {
   const k = 1 - Math.exp(-dt * 3.2); cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.z += (z - cam.z) * k;
   G.shake = Math.max(0, G.shake - dt * 34); G.hype = Math.max(G.phase === "over" ? .8 : .08, G.hype - dt * .5);
   const s = Math.min(W / VW, H / VH) * cam.z * DPR, sx = rnd(-1, 1) * G.shake * .6, sy = rnd(-1, 1) * G.shake * .6;
-  cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = "#0c1430"; cx.fillRect(0, 0, cv.width, cv.height / 2); cx.fillStyle = "#3c7a90"; cx.fillRect(0, cv.height / 2, cv.width, cv.height / 2);
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = "#4fb4ea"; cx.fillRect(0, 0, cv.width, cv.height / 2); cx.fillStyle = "#ecd49a"; cx.fillRect(0, cv.height / 2, cv.width, cv.height / 2);
   cx.setTransform(s, 0, 0, s, cv.width / 2 - (cam.x + sx) * s, cv.height / 2 - (cam.y + sy) * s);
   drawArena(cx, G.now, G.hype);
   for (const f of w.f) {
@@ -405,15 +408,15 @@ function render(dt) {
     if (f.state === "dead" && w.f.length > 8) f.fade = clamp(1 - (f.t - 5) / 2, .35, 1);
   }
   for (const f of w.f.filter(f => f.state === "dead")) drawFighter(cx, f, G.now);
-  for (const o of live.concat(w.p).sort((a, b) => a.y - b.y)) {
-    if (o.kind) { drawProjectile(cx, o); continue; }
+  for (const o of live.concat(w.p, w.gifts).sort((a, b) => a.y - b.y)) {
+    if (o.kind) { (o.life !== undefined && o.vx === undefined ? drawGift : drawProjectile)(cx, o, G.now); continue; }
     if (o.flash > 0) cx.filter = "brightness(1.7)"; drawFighter(cx, o, G.now); if (o.flash > 0) cx.filter = "none";
   }
   drawFx(cx, dt);
   if (w.f.length > 2 || G.mode === "versus") for (const f of live) {
     const d = depth(f.y) * f.scale, x = f.x, y = f.y - (TYPES[f.type].beast ? 92 : 134) * d - f.z;
-    if (G.phase === "pick") { cx.font = '800 15px "Exo 2",Verdana,sans-serif'; cx.textAlign = "center"; cx.lineWidth = 4; cx.strokeStyle = INK; cx.strokeText("lv " + f.level, x, y); cx.fillStyle = "#fff"; cx.fillText("lv " + f.level, x, y); continue; }
-    if (G.mode === "versus") { cx.font = '800 17px "Exo 2",Verdana,sans-serif'; cx.textAlign = "center"; cx.lineWidth = 4; cx.strokeStyle = INK; const t = V && V.net ? (f.me ? "You" : "Rival") : f.team ? "P2" : "P1"; cx.strokeText(t, x, y); cx.fillStyle = TEAMS[f.team].l; cx.fillText(t, x, y); continue; }
+    if (G.phase === "pick") { cx.font = '800 15px "Alegreya Sans",Verdana,sans-serif'; cx.textAlign = "center"; cx.lineWidth = 4; cx.strokeStyle = INK; cx.strokeText("lv " + f.level, x, y); cx.fillStyle = "#fff"; cx.fillText("lv " + f.level, x, y); continue; }
+    if (G.mode === "versus") { cx.font = '800 17px "Alegreya Sans",Verdana,sans-serif'; cx.textAlign = "center"; cx.lineWidth = 4; cx.strokeStyle = INK; const t = V && V.net ? (f.me ? "You" : "Rival") : f.team ? "P2" : "P1"; cx.strokeText(t, x, y); cx.fillStyle = TEAMS[f.team].l; cx.fillText(t, x, y); continue; }
     if (G.mode === "menu") continue;
     cx.fillStyle = INK; cx.fillRect(x - 21, y - 1, 42, 7); cx.fillStyle = TEAMS[f.team].l; cx.fillRect(x - 19.5, y + .5, 39 * f.hp / f.maxhp, 4);
   }
@@ -430,7 +433,7 @@ function frame(t) {
     if (G.phase === "fight" || G.phase === "over") sendInput();
     const k = 1 - Math.exp(-dt * 22);
     for (const f of w.f) { f.t += dt; if (f.flash > 0) f.flash -= dt; if (f.tx !== undefined) { const far = Math.abs(f.tx - f.x) > 160; f.x += (f.tx - f.x) * (far ? 1 : k); f.y += (f.ty - f.y) * (far ? 1 : k); f.z += (f.tz - f.z) * k; } }
-    for (const p of w.p) { p.x += p.vx * dt; p.y += p.vy * dt; p.t += dt; }
+    for (const p of w.p) { p.x += p.vx * dt; p.y += p.vy * dt; p.t += dt; } for (const g of w.gifts) if (g.z > 0) g.z = Math.max(0, g.z - 460 * dt);
     if (G.wasPhase === "intro" && G.phase === "fight") banner("Fight!", "", 700); G.wasPhase = G.phase;
     events(w); render(dt); drawHud(); return;
   }
@@ -513,6 +516,6 @@ $("bsfx").onclick = e => { Snd.init(); Snd.toggle("sfx"); e.target.blur(); tools
 $("bmus").onclick = e => { Snd.init(); Snd.toggle("music"); e.target.blur(); tools(); };
 document.addEventListener("visibilitychange", () => { if (document.hidden && fighting() && !(V && V.net)) pause(); });
 
-resize(); buildArena(STAGE.q = Math.min(2, Math.max(1, Math.min(innerWidth / VW, innerHeight / VH) * DPR * 1.3))); menu(); requestAnimationFrame(frame);
-if (document.fonts) document.fonts.load('400 19px "Russo One"').then(() => buildArena(STAGE.q)).catch(() => {}); // repaint the signs once the lettering is here
+resize(); buildArena(Math.min(2, Math.max(1, Math.min(innerWidth / VW, innerHeight / VH) * DPR * 1.3))); menu(); requestAnimationFrame(frame);
+if (document.fonts) document.fonts.load('400 25px "Caesar Dressing"');
 if (qs.has("debug")) window.__G = { G, NET, SAVE, INP, encounter, foe, reward, upCost, get B() { return B; }, get V() { return V; } };
