@@ -49,6 +49,7 @@ button.go small{color:#5a3d00}
 .ball{width:22px;height:22px;border-radius:50%;flex:0 0 auto;border:2px solid}
 #code{display:flex;gap:6px;justify-content:center;margin-bottom:8px}
 #code input{font:inherit;font-size:11px;width:180px;padding:8px;border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--ink);text-transform:uppercase}
+.roomcode{font-size:34px;color:var(--gold);letter-spacing:8px;margin:6px 0 14px}
 #codemsg{min-height:14px;font-size:9px;color:var(--gold);margin:0 0 10px}
 #diffs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
 #diffs button{text-align:left;padding:10px}
@@ -160,6 +161,9 @@ const SKINS = [
 const CODES = { KALAMATA: "kalamata" };
 let skinId = localStorage.getItem("snowballsiege-skin") || "classic";
 function skin() { const k = SKINS.find(x => x.id === skinId); return k && k.ok() ? k : SKINS[0]; }
+// In co-op each player keeps their own skin: owner 0 is the host, owner 1 the friend.
+function skinOf(owner) { return S && S.coop && S.skins ? SKINS.find(x => x.id === S.skins[owner || 0]) || SKINS[0] : skin(); }
+function me() { return NET.role === "guest" ? 1 : 0; }
 
 const TOWER_KEYS = Object.keys(TOWERS);
 const DIFFS = {
@@ -199,10 +203,12 @@ function reset() {
   const D = DIFFS[diff];
   best = +localStorage.getItem(bestKey()) || 0;
   S = { snow: D.snow, lives: D.lives, wave: 0, kills: 0, towers: [], foes: [], shots: [], fx: [], queue: [], spawnT: 0,
-        inWave: false, build: null, sel: null, throwCD: 0, over: false, won: false, endless: false, time: 0 };
+        inWave: false, build: null, sel: null, throwCD: [0, 0], over: false, won: false, endless: false, time: 0, nextId: 0,
+        coop: NET.role === "host", skins: [skin().id, NET.guestSkin || "classic"] };
   setBuild(null); select(null); hud();
 }
 let speed = 1, paused = false, sound = true;
+const NET = { heard: 0, lastPing: 0, role: null, peer: null, conn: null, sent: new WeakSet(), lastSnap: 0, endShown: false, guestSkin: null, hudKey: "" };
 let best = 0;
 function bestKey() { return diff === "normal" ? "snowballsiege-best" : "snowballsiege-best-" + diff; }
 function unlocked(t) { const d = TOWERS[t]; return d.kills ? S.kills >= d.kills : !d.unlock || S.wave >= d.unlock; }
@@ -275,6 +281,10 @@ function select(tw) {
 }
 function showInfo() {
   const tw = S.sel, d = TOWERS[tw.type], max = tw.lvl >= 3;
+  if (S.coop && tw.owner !== me()) {
+    info.innerHTML = "<h3>" + d.name + " · LV " + tw.lvl + "</h3><p>Your friend's fort.</p><div class='row'><button id='close' type='button' aria-label='Close'>✕</button></div>";
+    info.style.display = "block"; $("close").onclick = () => select(null); return;
+  }
   info.innerHTML = "<h3>" + d.name + " · LV " + tw.lvl + "</h3><p>" + d.about + "</p><div class='row'>" +
     "<button id='up' type='button'" + (max || S.snow < upCost(tw) ? " disabled" : "") + ">" + (max ? "MAX LEVEL" : "UPGRADE<small>❄ " + upCost(tw) + "</small>") + "</button>" +
     "<button id='sell' type='button'>SELL<small>+❄ " + sellValue(tw) + "</small></button>" +
@@ -285,6 +295,7 @@ function showInfo() {
   $("close").onclick = () => select(null);
 }
 function upgrade(tw) {
+  if (NET.role === "guest") { send({ t: "up", id: tw.id }); return; }
   const c = upCost(tw);
   if (tw.lvl >= 3 || S.snow < c) return;
   S.snow -= c; tw.spent += c; tw.lvl++;
@@ -292,18 +303,21 @@ function upgrade(tw) {
   hud();
 }
 function sell(tw) {
+  if (NET.role === "guest") { send({ t: "sell", id: tw.id }); select(null); return; }
+  if (!S.towers.includes(tw)) return;
   S.snow += sellValue(tw);
   S.towers.splice(S.towers.indexOf(tw), 1);
   puff(tw.x, tw.y, "#ffffff", 16); beep(300, 0.1, "triangle", 0.05, -150);
   select(null); hud();
 }
 function flash(text) {
+  if (NET.role === "host") send({ t: "flash", text });
   banner.textContent = text; banner.style.opacity = 1;
   clearTimeout(flash.t); flash.t = setTimeout(() => banner.style.opacity = 0, 1600);
 }
 function titleScreen() {
   showMsg("SNOWBALL<br>SIEGE", "The skeletons have risen from the frozen graveyard and are marching on your snow castle. Build forts, throw snowballs by clicking, and survive 20 waves. New forts unlock as you survive and as the bones pile up.",
-    [["PLAY", () => { msg.style.display = "none"; reset(); }, "go", "play"], ["SKINS", skinScreen, "", "skins"]]);
+    [["PLAY", () => { msg.style.display = "none"; reset(); }, "go", "play"], ["SKINS", skinScreen, "", "skins"], ["CO-OP", coopScreen, "", "coop"]]);
   const box = document.createElement("div"); box.id = "diffs";
   msg.querySelector(".row").before(box); diffPicker(box);
 }
@@ -337,6 +351,7 @@ function skinScreen() {
   $("codein").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
 }
 function showMsg(title, body, buttons) {
+  if (NET.role === "host" && /CASTLE/.test(title)) send({ t: "end", title, body });
   msg.innerHTML = "<div class='box'><h2>" + title + "</h2><p>" + body + "</p><div class='row'></div></div>";
   const row = msg.querySelector(".row");
   for (const [label, fn, cls, id] of buttons) {
@@ -348,6 +363,7 @@ function showMsg(title, body, buttons) {
 }
 
 function startWave() {
+  if (NET.role === "guest") { if (!S.inWave) send({ t: "wave" }); return; }
   if (S.inWave || S.over) return;
   S.wave++;
   S.queue = waveList(S.wave); S.spawnT = 0.5; S.inWave = true;
@@ -372,24 +388,33 @@ cv.addEventListener("pointerdown", e => {
   const tx = Math.floor(x / T), ty = Math.floor(y / T);
   const here = S.towers.find(t => t.tx === tx && t.ty === ty);
   if (S.build) {
-    if (here || !inBoard(tx, ty) || blocked[ty][tx]) { beep(110, 0.08, "square", 0.04); return; }
     const d = TOWERS[S.build];
-    if (S.snow < d.cost) return;
-    S.snow -= d.cost;
-    S.towers.push({ type: S.build, tx, ty, x: (tx + 0.5) * T, y: (ty + 0.5) * T, lvl: 1, cd: 0, spent: d.cost, aim: Math.PI, kick: 0 });
-    puff((tx + 0.5) * T, (ty + 0.5) * T, "#ffffff", 12); beep(400, 0.1, "triangle", 0.06, 200);
-    if (S.snow < d.cost || !e.shiftKey) S.build = null;
+    if (here || !inBoard(tx, ty) || blocked[ty][tx] || S.snow < d.cost) { beep(110, 0.08, "square", 0.04); return; }
+    if (NET.role === "guest") { send({ t: "build", type: S.build, tx, ty }); beep(400, 0.1, "triangle", 0.06, 200); }
+    else doBuild(S.build, tx, ty, 0);
+    if (S.snow < d.cost * 2 || !e.shiftKey) S.build = null;
     hud(); return;
   }
-  if (here) { select(S.sel === here ? null : here); return; }
+  if (here) { select(S.sel && S.sel.id === here.id ? null : here); return; }
   select(null);
   // Throw a snowball yourself from the castle.
-  if (S.throwCD <= 0) {
-    S.throwCD = 0.32;
-    shoot(CASTLE[0] + 10, CASTLE[1] - 50, x, y, { dmg: 7, speed: 11, r: 6, color: "#ffffff", manual: true, skin: true });
-    beep(700, 0.05, "square", 0.03, -300);
-  }
+  if (NET.role === "guest") { if (S.throwCD[1] <= 0) { S.throwCD[1] = 0.32; send({ t: "throw", x, y }); beep(700, 0.05, "square", 0.03, -300); } }
+  else if (doThrow(x, y, 0)) beep(700, 0.05, "square", 0.03, -300);
 });
+function doBuild(type, tx, ty, owner) {
+  const d = TOWERS[type];
+  if (!d || !unlocked(type) || !inBoard(tx, ty) || blocked[ty][tx] || S.towers.some(t => t.tx === tx && t.ty === ty) || S.snow < d.cost) return false;
+  S.snow -= d.cost;
+  S.towers.push({ id: ++S.nextId, owner, type, tx, ty, x: (tx + 0.5) * T, y: (ty + 0.5) * T, lvl: 1, cd: 0, spent: d.cost, aim: Math.PI, kick: 0 });
+  puff((tx + 0.5) * T, (ty + 0.5) * T, "#ffffff", 12); beep(400, 0.1, "triangle", 0.06, 200);
+  hud(); return true;
+}
+function doThrow(x, y, owner) {
+  if (S.throwCD[owner] > 0) return false;
+  S.throwCD[owner] = 0.32;
+  shoot(CASTLE[0] + 10, CASTLE[1] - 50 + owner * 30, x, y, { dmg: 7, speed: 11, r: 6, color: "#ffffff", manual: true, skin: true, owner });
+  return true;
+}
 function inBoard(x, y) { return x >= 0 && y >= 0 && x < COLS && y < ROWS; }
 addEventListener("keydown", e => {
   if (e.repeat || (e.target && e.target.tagName === "INPUT")) return;
@@ -421,8 +446,8 @@ function diffPicker(box) {
 }
 
 $("next").onclick = startWave;
-function toggleSpeed() { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $("speed").textContent = "▶▶ x" + speed; }
-function togglePause() { paused = !paused; $("pause").textContent = paused ? "▶" : "❚❚"; if (paused) flash("PAUSED"); }
+function toggleSpeed() { if (NET.role === "guest") return send({ t: "speed" }); speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $("speed").textContent = "▶▶ x" + speed; }
+function togglePause() { if (NET.role === "guest") return send({ t: "pause" }); paused = !paused; $("pause").textContent = paused ? "▶" : "❚❚"; if (paused) flash("PAUSED"); }
 function toggleSound() { sound = !sound; $("sound").textContent = sound ? "♪ ON" : "♪ OFF"; }
 $("speed").onclick = toggleSpeed; $("pause").onclick = togglePause; $("sound").onclick = toggleSound;
 
@@ -478,7 +503,7 @@ function spawn(type) {
 }
 function step(dt) {
   S.time += dt;
-  S.throwCD -= dt;
+  S.throwCD[0] -= dt; S.throwCD[1] -= dt;
   // spawning
   if (S.inWave && S.queue.length) {
     S.spawnT -= dt;
@@ -542,7 +567,7 @@ function step(dt) {
         const o = { dmg, speed: d.speed, r: tw.type === "cata" ? 10 + lv : d.r || 5, color: d.color, slow: d.slow ? d.slow + (lv - 1) * 0.08 : 0,
                     slowTime: d.slowTime, splash: d.splash ? (d.splash + (lv - 1) * 0.2) * T : 0, arc: !!d.arc, look: d.look, skin: d.skin,
                     pierce: d.pierce, line: d.line, life: d.line ? range / (d.speed * T) * 1.15 : d.homing ? 3 : 0, burn: d.burn ? d.burn * (1 + (lv - 1) * 0.7) : 0,
-                    homing: d.homing ? target : null };
+                    homing: d.homing ? target : null, owner: tw.owner };
         if (d.wizard) {
           if (Math.random() < 0.5) { o.burn = 10 * (1 + (lv - 1) * 0.7); o.color = "#ff7b2e"; }
           else { o.slow = 0.55; o.slowTime = 2; o.color = "#8fd8ff"; }
@@ -784,12 +809,13 @@ function drawFort(tw) {
     for (let i = 0; i < 5; i++) { const a = Math.PI + i * Math.PI / 4; ctx.beginPath(); ctx.arc(x + Math.cos(a) * 18, y + 2 + Math.sin(a) * 11, 6, 0, 6.28); ctx.fill(); ctx.stroke(); }
     // thrower
     const kx = Math.cos(tw.aim) * tw.kick * 4, ky = Math.sin(tw.aim) * tw.kick * 4;
-    ctx.fillStyle = tw.type === "frost" ? "#2b6a9a" : skin().hat;
+    ctx.fillStyle = tw.type === "frost" ? "#2b6a9a" : skinOf(tw.owner).hat;
     ctx.beginPath(); ctx.arc(x + kx, y - 6 + ky, 8, Math.PI, 0); ctx.fill();
     ctx.fillStyle = "#ffe0bd"; ctx.beginPath(); ctx.arc(x + kx, y - 4 + ky, 6, 0, Math.PI); ctx.fill();
     ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x + kx, y - 15 + ky, 3, 0, 6.28); ctx.fill();
     if (tw.type === "frost") { ctx.strokeStyle = "#8fd8ff"; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i - 1) * 0.5; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 20, y + 2 + Math.sin(a) * 12); ctx.lineTo(x + Math.cos(a) * 28, y + Math.sin(a) * 20); ctx.stroke(); } }
   }
+  if (S.coop) { ctx.fillStyle = tw.owner ? "#4cc9f0" : "#ff8a3d"; ctx.beginPath(); ctx.moveTo(x + 14, y + 22); ctx.lineTo(x + 14, y + 8); ctx.lineTo(x + 24, y + 12); ctx.lineTo(x + 16, y + 15); ctx.lineTo(x + 16, y + 22); ctx.fill(); }
   // level stars
   ctx.fillStyle = "#ffd166";
   for (let i = 0; i < lv; i++) ctx.fillRect(x - 12 + i * 9, y + 23, 6, 6);
@@ -891,7 +917,7 @@ function draw(dt) {
       continue;
     }
     if (s.skin) {
-      const k = skin(), yy = y - lift;
+      const k = skinOf(s.owner), yy = y - lift;
       ctx.fillStyle = k.ball; ctx.strokeStyle = k.edge; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(x, yy, s.r, 0, 6.28); ctx.fill(); ctx.stroke();
       if (k.stripe) { ctx.save(); ctx.beginPath(); ctx.arc(x, yy, s.r, 0, 6.28); ctx.clip(); ctx.strokeStyle = k.stripe; ctx.lineWidth = 2; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(x + i * 4 - 6, yy - 6); ctx.lineTo(x + i * 4 + 6, yy + 6); ctx.stroke(); } ctx.restore(); }
@@ -946,19 +972,188 @@ function draw(dt) {
   ctx.restore();
 }
 
+// ---------- Online co-op ----------
+// The host runs the game and sends what it looks like 20 times a second.
+// The friend sends their clicks (build, throw, upgrade, sell, next wave).
+const PEER_LIB = "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js";
+const qs = new URLSearchParams(location.search);
+function peerOptions() {
+  const h = qs.get("peerhost"); // only for local testing
+  return h ? { host: h.split(":")[0], port: +h.split(":")[1] || 9000, path: "/", secure: false } : {};
+}
+function loadPeer() {
+  if (window.Peer) return Promise.resolve();
+  return new Promise((ok, fail) => { const sc = document.createElement("script"); sc.src = PEER_LIB; sc.onload = ok; sc.onerror = fail; document.head.appendChild(sc); });
+}
+function send(m) { if (NET.conn && NET.conn.open) try { NET.conn.send(m); } catch (e) {} }
+function roomId(code) { return "snowballsiege-" + code.toLowerCase(); }
+function newCode() { const a = "ABCDEFGHJKLMNPQRSTUVWXYZ"; let c = ""; for (let i = 0; i < 4; i++) c += a[(Math.random() * a.length) | 0]; return c; }
+function leave() {
+  const was = NET.role;
+  NET.role = null; NET.conn = null; NET.endShown = false;
+  if (NET.peer) try { NET.peer.destroy(); } catch (e) {}
+  NET.peer = null;
+  if (was) { reset(); }
+  titleScreen();
+}
+function coopScreen() {
+  showMsg("CO-OP", "Defend the castle with a friend on another computer. You share the snow and the castle, and each of you builds forts and throws snowballs. The host picks the difficulty.",
+    [["HOST GAME", hostGame, "go", "host"], ["BACK", titleScreen, "", "back"]]);
+  const code = document.createElement("div"); code.id = "code";
+  code.innerHTML = "<input id='joinin' maxlength='4' placeholder='ROOM CODE' aria-label='Room code' autocomplete='off'><button id='joingo' type='button'>JOIN</button>";
+  const note = document.createElement("p"); note.id = "codemsg";
+  const row = msg.querySelector(".row"); row.after(note); row.after(code);
+  $("joingo").onclick = () => joinGame($("joinin").value);
+  $("joinin").addEventListener("keydown", e => { if (e.key === "Enter") joinGame($("joinin").value); });
+}
+function status(text) { const n = $("codemsg"); if (n) n.textContent = text; }
+async function hostGame(tries = 0) {
+  status("Connecting...");
+  try { await loadPeer(); } catch (e) { status("Couldn't reach the co-op service. Check your internet."); return; }
+  if (NET.peer) try { NET.peer.destroy(); } catch (e) {}
+  const code = newCode(), peer = new Peer(roomId(code), peerOptions());
+  NET.peer = peer; NET.code = code;
+  peer.on("open", () => {
+    showMsg("ROOM CODE", "Tell your friend this code. They press CO-OP, type it in and press JOIN. The game starts when they join.", [["CANCEL", leave, "", "cancel"]]);
+    const big = document.createElement("div"); big.className = "roomcode"; big.id = "roomcode"; big.textContent = code;
+    msg.querySelector(".row").before(big);
+  });
+  peer.on("error", err => {
+    if (err.type === "unavailable-id" && tries < 5) { peer.destroy(); hostGame(tries + 1); return; }
+    if (!NET.conn) status("Co-op error: " + err.type);
+  });
+  peer.on("connection", conn => {
+    if (NET.conn) { conn.on("open", () => { conn.send({ t: "full" }); setTimeout(() => conn.close(), 500); }); return; }
+    NET.conn = conn;
+    conn.on("data", m => hostGot(m));
+    conn.on("close", friendLeft);
+    conn.on("open", () => { NET.role = "host"; });
+  });
+}
+function hostGot(m) {
+  NET.heard = performance.now();
+  if (m.t === "hi") {
+    NET.role = "host"; NET.guestSkin = m.skin; NET.heard = performance.now(); msg.style.display = "none"; reset();
+    send({ t: "welcome", code: NET.code }); flash("CO-OP: DEFEND TOGETHER!");
+  } else if (m.t === "build") doBuild(m.type, m.tx | 0, m.ty | 0, 1);
+  else if (m.t === "throw") doThrow(+m.x, +m.y, 1);
+  else if (m.t === "up" || m.t === "sell") { const tw = S.towers.find(t => t.id === m.id && t.owner === 1); if (tw) (m.t === "up" ? upgrade : sell)(tw); }
+  else if (m.t === "wave") { if (msg.style.display === "none") startWave(); }
+  else if (m.t === "pause") togglePause();
+  else if (m.t === "speed") toggleSpeed();
+}
+async function joinGame(raw) {
+  const code = (raw || "").trim().toUpperCase();
+  if (!/^[A-Z]{4}$/.test(code)) { status("Room codes are 4 letters."); return; }
+  status("Connecting...");
+  try { await loadPeer(); } catch (e) { status("Couldn't reach the co-op service. Check your internet."); return; }
+  if (NET.peer) try { NET.peer.destroy(); } catch (e) {}
+  const peer = new Peer(undefined, peerOptions());
+  NET.peer = peer;
+  const nope = () => { if (NET.peer === peer && NET.role !== "guest") { status("No game with that code. Check the letters."); try { peer.destroy(); } catch (e) {} NET.peer = null; } };
+  setTimeout(nope, 10000);
+  peer.on("error", err => err.type === "peer-unavailable" ? nope() : status("Co-op error: " + err.type));
+  peer.on("open", () => {
+    const conn = peer.connect(roomId(code), { reliable: true });
+    conn.on("open", () => { status("Joining..."); conn.send({ t: "hi", skin: skin().id }); });
+    conn.on("data", m => {
+      if (m.t === "welcome" && NET.peer === peer && NET.role !== "guest") {
+        NET.role = "guest"; NET.conn = conn; NET.heard = performance.now(); reset(); S.coop = true;
+        msg.style.display = "none"; flash("JOINED ROOM " + code);
+      }
+    });
+    conn.on("data", m => guestGot(m));
+    conn.on("close", hostLeft);
+  });
+}
+function friendLeft() {
+  if (NET.role !== "host") return;
+  const c = NET.conn; NET.conn = null; NET.role = null;
+  if (c) try { c.close(); } catch (e) {}
+  if (NET.peer) try { NET.peer.destroy(); } catch (e) {}
+  NET.peer = null;
+  for (const tw of S.towers) tw.owner = 0;
+  S.coop = false; flash("YOUR FRIEND LEFT");
+}
+function hostLeft() {
+  if (NET.role !== "guest") return;
+  NET.role = null; NET.conn = null; NET.endShown = false;
+  if (NET.peer) try { NET.peer.destroy(); } catch (e) {}
+  NET.peer = null;
+  reset();
+  showMsg("DISCONNECTED", "The co-op game ended because the host left.", [["OK", titleScreen, "go", "ok"]]);
+}
+// A closed tab doesn't always say goodbye, so both sides also watch for silence.
+function heartbeat(now) {
+  if (!NET.conn || !NET.role) return;
+  if (!NET.heard) NET.heard = now;
+  if (now - NET.heard > 6000) (NET.role === "host" ? friendLeft : hostLeft)();
+}
+// Timers keep running (slowly) in a background tab, so pings keep a paused or hidden game connected.
+setInterval(() => { if (NET.conn && NET.role) send({ t: "ping" }); }, 1000);
+function snapshot() {
+  const r = v => Math.round(v * 10) / 10;
+  const fx = [];
+  for (const p of S.fx) if (!NET.sent.has(p)) { NET.sent.add(p); fx.push(p); }
+  return {
+    t: "s", snow: S.snow, lives: S.lives, wave: S.wave, kills: S.kills, inWave: S.inWave, over: S.over, won: S.won, endless: S.endless,
+    diff, paused, speed, m: msg.style.display !== "none", skins: S.skins, shake,
+    tw: S.towers.map(t => [t.id, t.type, t.tx, t.ty, t.lvl, r(t.aim), r(t.kick), t.owner, t.beam ? [r(t.beam[0]), r(t.beam[1])] : 0, r(t.heat || 0), t.spent]),
+    fo: S.foes.map(f => [f.type, r(f.x), r(f.y), Math.ceil(f.hp), f.max, r(f.walk), f.slow ? 1 : 0, f.burnT > 0 ? 1 : 0, f.hit > 0 ? 1 : 0]),
+    sh: S.shots.map(s => [r(s.x), r(s.y), r(s.vx), r(s.vy), s.r, s.color, s.look || 0, s.skin ? 1 : 0, s.owner || 0, s.arc ? 1 : 0, r(s.sx), r(s.sy), r(s.ex), r(s.ey), s.burn ? 1 : 0, r(s.life)]),
+    fx
+  };
+}
+function guestGot(m) {
+  NET.heard = performance.now();
+  if (m.t === "full") { status("That game already has two players."); return; }
+  if (NET.role !== "guest") return;
+  if (m.t === "flash") { flash(m.text); return; }
+  if (m.t === "end") { NET.endShown = true; showMsg(m.title, m.body, [["LEAVE GAME", leave, "", "leave"]]); return; }
+  if (m.t !== "s") return;
+  Object.assign(S, { snow: m.snow, lives: m.lives, wave: m.wave, kills: m.kills, inWave: m.inWave, over: m.over, won: m.won, endless: m.endless, skins: m.skins, coop: true });
+  if (m.diff !== diff) { diff = m.diff; }
+  shake = Math.max(shake, m.shake || 0);
+  paused = m.paused; speed = m.speed; $("pause").textContent = paused ? "▶" : "❚❚"; $("speed").textContent = "▶▶ x" + speed;
+  if (NET.endShown && !m.m) { NET.endShown = false; msg.style.display = "none"; }
+  const old = new Map(S.towers.map(t => [t.id, t]));
+  S.towers = m.tw.map(([id, type, tx, ty, lvl, aim, kick, owner, beam, heat, spent]) => Object.assign(old.get(id) || {}, { id, type, tx, ty, x: (tx + 0.5) * T, y: (ty + 0.5) * T, lvl, aim, kick, owner, beam: beam || null, heat, spent }));
+  S.foes = m.fo.map(([type, x, y, hp, max, walk, slow, burn, hit]) => ({ type, x, y, hp, max, walk, slow, burnT: burn, hit: hit ? 0.1 : 0, size: FOES[type].size }));
+  S.shots = m.sh.map(([x, y, vx, vy, rr, color, look, sk, owner, arc, sx, sy, ex, ey, burn, life]) => ({ x, y, vx, vy, r: rr, color, look: look || undefined, skin: !!sk, owner, arc: !!arc, sx, sy, ex, ey, burn, life }));
+  for (const p of m.fx) S.fx.push(p);
+  if (S.sel) {
+    const now = S.towers.find(t => t.id === S.sel.id);
+    if (!now) select(null);
+    else if (now.lvl !== S.sel.lvl) { S.sel = now; showInfo(); } else S.sel = now;
+  }
+  const key = [S.snow, S.lives, S.wave, S.kills, S.inWave, S.over, diff].join();
+  if (key !== NET.hudKey) { NET.hudKey = key; hud(); }
+}
+function guestFrame(dt) {
+  S.time += dt; S.throwCD[1] -= dt;
+  if (!paused) {
+    for (const s of S.shots) { s.x += s.vx * dt; s.y += s.vy * dt; }
+    for (const p of S.fx) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.grav || 60) * dt; p.life -= dt; if (p.rot !== undefined) p.rot += dt * 10; }
+    S.fx = S.fx.filter(p => p.life > 0);
+  }
+}
+
 // ---------- Loop ----------
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (!paused && msg.style.display === "none" && !S.over) {
+  if (NET.role === "guest") guestFrame(dt);
+  else if (!paused && msg.style.display === "none" && !S.over) {
     const n = speed; for (let i = 0; i < n; i++) step(dt);
   }
+  heartbeat(now);
+  if (NET.role === "host" && NET.conn && now - NET.lastSnap > 50) { NET.lastSnap = now; send(snapshot()); }
   draw(paused ? 0 : dt);
   requestAnimationFrame(frame);
 }
 reset(); fit(); titleScreen();
 if (document.fonts) document.fonts.ready.then(() => { bg = null; });
-window.__siege = { get S() { return S; }, step, startWave, draw, TOWERS };
+window.__siege = { get S() { return S; }, step, startWave, draw, TOWERS, NET };
 requestAnimationFrame(frame);
 })();
 </script>
