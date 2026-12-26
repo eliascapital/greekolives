@@ -144,7 +144,7 @@ function betEnd(w) {
 // ---------- Fighter career ----------
 const UPS = [["str", "Strength", "+10% damage"], ["hp", "Health", "+12% health"], ["arm", "Armor", "Take less damage"], ["spd", "Speed", "Move and swing faster"], ["sta", "Stamina", "+12% stamina"], ["spc", "Special move", "Stronger, ready sooner"]];
 const UPMAX = 12, upCost = l => Math.round(45 * Math.pow(1.24, l) / 5) * 5;
-const BOSSES = ["Flamma the Undefeated", "Spartacus", "Ursus the Bear", "Carpophorus", "Crixus the Gaul", "Tetraites", "Commodus", "The Minotaur's Son"];
+const BOSSES = ["Flamma the Undefeated", "Invictus", "Ursus the Bear", "Carpophorus", "Crixus the Gaul", "Tetraites", "Commodus", "The Minotaur's Son"];
 const TITLES = [[1, "Tiro"], [4, "Veteran"], [8, "Fourth Sword"], [12, "Third Sword"], [16, "Second Sword"], [20, "First Sword"], [26, "Champion of Rome"], [36, "Living Legend"], [51, "Son of Mars"]];
 const titleOf = n => TITLES.filter(t => n >= t[0]).pop()[1];
 function encounter(type, n) {
