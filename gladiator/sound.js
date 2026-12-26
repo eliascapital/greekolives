@@ -32,24 +32,24 @@ const Snd = (() => {
     slam: t => { tone(t, .45, 110, 28, 1); hiss(t, .35, 260, .8, .5); }, throw: t => hiss(t, .28, 1900, .32, 3), net: t => hiss(t, .22, 2600, .4, 1),
     death: t => { tone(t, .5, 160, 50, .5, "sawtooth"); }, coin: t => { for (let i = 0; i < 5; i++) tone(t + i * .06, .18, 1900 + i * 240, 1900 + i * 240, .15, "triangle"); },
     click: t => tone(t, .06, 520, 340, .2, "triangle"), buy: t => { tone(t, .1, 440, 660, .24, "triangle"); tone(t + .09, .2, 880, 880, .22, "triangle"); },
-    horn: t => { tone(t, .4, 160, 900, .16, "sawtooth"); for (const f of [440, 554, 659]) tone(t + .36, .4, f, f, .1, "square"); },
+    horn: t => { for (const [d, f] of [[0, 220], [.22, 293.7], [.44, 440]]) { tone(t + d, .34, f, f, .2, "sawtooth"); tone(t + d, .34, f * 1.5, f * 1.5, .08, "sawtooth"); } },
     lose: t => { tone(t, .5, 300, 200, .22, "sawtooth"); tone(t + .35, .8, 220, 110, .22, "sawtooth"); }
   };
-  // Fast electro: kick, clap, hats, a driving bass and an arpeggio
-  const BASS = [0, 0, 12, 0, 0, 12, 0, 10], ARP = [0, 7, 12, 15, 12, 7, 19, 15], ROOT = [0, 0, -4, -2];
+  // War drums with a plucked lyre on top
+  const DR = "x..xx.x.x..xx.xx", LY = [0, null, 1, null, 4, null, 3, 1, 0, null, null, 5, 4, null, 3, 1, 0, null, 1, 3, 4, null, 7, null, 5, 4, 3, null, 1, null, 0, null];
+  const SC = [0, 2, 4, 5, 7, 9, 11, 12], ROOT = [0, 0, 5, -5];
   function sequence() {
     if (!ac || document.hidden) { if (ac) next = Math.max(next, ac.currentTime + .1); return; }
     if (next < ac.currentTime - 1) next = ac.currentTime + .05;
     while (next < ac.currentTime + .2) {
       if (music) {
-        const i = step % 16, bar = (step / 16) | 0, r = ROOT[bar % 4], hz = n => 55 * Math.pow(2, (n + r) / 12);
-        if (i % 4 === 0) tone(next, .18, 150, 42, .9, "sine", mus);
-        if (i % 8 === 4) hiss(next, .13, 1700, .4, .8, "bandpass", mus);
-        if (i % 2 === 0) hiss(next, .04, 7500, i % 4 === 2 ? .2 : .08, 1, "bandpass", mus);
-        tone(next, .13, hz(BASS[i % 8]), hz(BASS[i % 8]), .2, "sawtooth", mus);
-        if ((bar >> 2) % 3 !== 2) { const f = hz(ARP[(i + bar) % 8]) * 4; tone(next, .16, f, f, i % 4 ? .07 : .12, "square", mus); }
+        const i = step % 16, bar = (step / 16) | 0, r = ROOT[bar % 4];
+        if (DR[i] === "x") { tone(next, .22, i % 8 ? 120 : 92, 46, i % 8 ? .5 : .95, "sine", mus); hiss(next, .05, 300, .3, .8, "bandpass", mus); }
+        if (i % 4 === 2) hiss(next, .05, 5200, .12, 1, "bandpass", mus);
+        if (i % 8 === 0) tone(next, .9, 73.4 * Math.pow(2, r / 12), 73.4 * Math.pow(2, r / 12), .3, "triangle", mus);
+        const n = LY[step % 32]; if (n !== null && (bar >> 2) % 3 !== 2) { const f = 293.7 * Math.pow(2, SC[n] / 12); tone(next, .5, f, f, .26, "triangle", mus); tone(next, .25, f * 2, f * 2, .07, "sawtooth", mus); }
       }
-      step++; next += 60 / 126 / 4;
+      step++; next += 60 / 104 / 4 * 1.12;
     }
   }
   return {
