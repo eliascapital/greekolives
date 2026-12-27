@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Last Goat Standing</title>
+<link rel="icon" href="../img/olive.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&family=Rammetto+One&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2a1b2e;--plum:#43284f;--plum2:#5d3b6b;--cream:#fff4df;--red:#ff5d4d;--yel:#ffc42e;--mute:#d9c3dc}
+html{font-size:clamp(9px,min(1.24vw,2.15vh),20px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#35508c;color:var(--cream);font-family:Nunito,"Trebuchet MS",Verdana,sans-serif;font-weight:700;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none}
+body{font-size:1.3rem;line-height:1.35}
+canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2,.t{font-family:"Rammetto One","Arial Black",sans-serif;font-weight:400;margin:0;line-height:1.1;text-wrap:balance}
+h2{font-size:2.4rem}p{margin:0}
+button{font:900 1.35rem Nunito,"Trebuchet MS",Verdana,sans-serif;color:var(--ink);background:var(--yel);border:.2rem solid var(--ink);border-radius:.9rem;padding:.65rem 1.4rem;cursor:pointer;box-shadow:0 .3rem 0 var(--ink);touch-action:manipulation}
+button:active{transform:translateY(.22rem);box-shadow:0 .08rem 0 var(--ink)}
+button.alt{background:var(--cream)}button.go{background:var(--red);color:#fff;font:400 1.9rem "Rammetto One","Arial Black",sans-serif;padding:.8rem 2.4rem;text-shadow:0 .14rem 0 var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+@media (hover:hover){button:hover:not(:disabled){filter:brightness(1.07)}}
+button:focus-visible,input:focus-visible{outline:.25rem solid #fff;outline-offset:.15rem}
+#ui{position:fixed;inset:0;overflow:auto;touch-action:pan-y;display:none}
+#ui.on{display:block}#ui.dim{background:rgba(42,27,46,.6)}
+.wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.3rem;padding:1.6rem 2rem 4.6rem;text-align:center}
+.menu{justify-content:space-between;padding-top:3rem}
+.menu h1{font-size:7.4rem;line-height:.95;color:var(--cream);-webkit-text-stroke:.9rem var(--ink);paint-order:stroke fill;filter:drop-shadow(0 .6rem 0 var(--ink))}
+.menu h1 span{color:var(--yel)}
+.modes{display:grid;grid-template-columns:repeat(3,18rem);gap:1.1rem;justify-content:center}
+.mode{padding:1.1rem 1rem;line-height:1.25}.mode b{display:block;font:400 1.75rem "Rammetto One","Arial Black",sans-serif;margin-bottom:.3rem}.mode.m1{background:var(--red);color:#fff}.mode.m1 b{text-shadow:0 .14rem 0 var(--ink)}.mode.m3{background:#6cc7ff}
+.panel{background:var(--plum);border:.24rem solid var(--ink);border-radius:1.4rem;padding:1.4rem 1.7rem;box-shadow:0 .5rem 0 var(--ink)}
+.row{display:flex;gap:.8rem;align-items:center;justify-content:center;flex-wrap:wrap}
+.set{display:grid;grid-template-columns:19rem 39rem 17rem;gap:1.1rem;align-items:stretch;text-align:center}
+.set .panel{display:flex;flex-direction:column;gap:.8rem;align-items:center;padding:1.2rem}
+.set canvas.big{width:14rem;height:12rem}
+.arrow{padding:.4rem 1rem;font-size:1.7rem;line-height:1.2}
+.pgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:.5rem;width:100%}
+.pw{padding:.3rem .15rem .4rem;background:var(--plum2);color:var(--cream);font-size:.98rem;line-height:1.1;box-shadow:none;border-color:transparent;display:flex;flex-direction:column;align-items:center;gap:.15rem}
+.pw img{width:4.3rem;height:4.3rem;pointer-events:none}.pw.on{background:var(--yel);color:var(--ink);border-color:var(--ink)}
+.desc{min-height:2.8em;color:var(--mute);font-size:1.2rem}.desc b{color:var(--cream)}
+.seg{display:flex;border:.2rem solid var(--ink);border-radius:.9rem;overflow:hidden}.seg button{border:0;border-radius:0;box-shadow:none;background:var(--plum2);color:var(--cream);padding:.55rem .95rem;font-size:1.2rem}.seg button:active{transform:none}.seg button.on{background:var(--yel);color:var(--ink)}
+.lab{color:var(--mute);font-size:1.15rem;margin-bottom:-.35rem}
+input{font:900 2.4rem Nunito,sans-serif;letter-spacing:.35rem;width:13rem;text-align:center;text-transform:uppercase;padding:.4rem;border:.2rem solid var(--ink);border-radius:.9rem;background:var(--cream);color:var(--ink);user-select:text;-webkit-user-select:text}
+.code{font:400 6rem "Rammetto One","Arial Black",sans-serif;letter-spacing:.6rem;color:var(--yel);user-select:text;-webkit-user-select:text;line-height:1.1}
+.who{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap}.who div{display:flex;flex-direction:column;align-items:center;min-width:9rem}.who canvas{width:8rem;height:7rem}
+.score{display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap}.score div{display:flex;flex-direction:column;align-items:center;gap:.25rem;min-width:11rem;background:var(--plum2);border-radius:.9rem;padding:.6rem .9rem .8rem}.score canvas{width:4.4rem;height:3.9rem}
+.pips{display:inline-flex;gap:.35rem}.pips i{width:1.5rem;height:1.5rem;border-radius:50%;background:rgba(42,27,46,.55)}.pips i.on{background:var(--c,var(--yel));box-shadow:0 0 0 .16rem var(--ink)}
+.cards{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap}.card{width:14.5rem;background:var(--cream);display:flex;flex-direction:column;align-items:center;gap:.25rem;padding:.7rem;font-size:1.1rem;line-height:1.25;font-weight:700}.card img{width:6.4rem;height:6.4rem;pointer-events:none}.card b{font-weight:900;font-size:1.35rem}.card.on{background:var(--yel)}
+.mine button{display:flex;align-items:center;gap:.5rem;padding:.3rem 1rem .3rem .5rem}.mine img{width:3.4rem;height:3.4rem}
+.help{display:grid;grid-template-columns:auto 1fr;gap:.55rem 1.3rem;text-align:left;max-width:62rem;align-items:baseline}
+.help b{color:var(--yel)}
+kbd{font:900 1.05rem Nunito,sans-serif;background:var(--cream);color:var(--ink);border-radius:.4rem;padding:.05rem .55rem;box-shadow:0 .16rem 0 var(--ink);white-space:nowrap}
+#hud{position:fixed;left:0;right:0;top:max(.8rem,env(safe-area-inset-top));display:none;justify-content:center;gap:.9rem;pointer-events:none}#hud.on{display:flex}
+.chip{display:flex;align-items:center;gap:.5rem;background:rgba(67,40,79,.88);border:.2rem solid var(--ink);border-bottom:.45rem solid var(--c);border-radius:1rem;padding:.25rem .8rem .25rem .4rem;font-size:1.1rem;line-height:1.15}.chip canvas{width:4rem;height:3.5rem}.chip.out{opacity:.45}
+.chip .pips i{width:.85rem;height:.85rem}.chip .pips i.on{box-shadow:0 0 0 .1rem var(--ink)}
+.chip .ab{position:relative;width:2.7rem;height:2.7rem}.chip .ab img{width:100%;height:100%;display:block}.cd{position:absolute;inset:0;border-radius:.6rem;background:conic-gradient(rgba(42,27,46,.82) var(--p,0%),transparent 0)}
+#banner{position:fixed;left:0;right:0;top:24%;text-align:center;font:400 6rem "Rammetto One","Arial Black",sans-serif;color:var(--yel);-webkit-text-stroke:.8rem var(--ink);paint-order:stroke fill;pointer-events:none;opacity:0;transform:scale(.7);transition:opacity .15s,transform .2s cubic-bezier(.2,1.8,.5,1)}#banner.on{opacity:1;transform:none}#banner small{display:block;font:900 2rem Nunito,sans-serif;color:var(--cream);-webkit-text-stroke:.5rem var(--ink)}
+#tip{position:fixed;left:50%;transform:translateX(-50%);top:9rem;background:var(--cream);color:var(--ink);border:.2rem solid var(--ink);border-radius:1rem;padding:.45rem 1.3rem;pointer-events:none;opacity:0;transition:opacity .25s;white-space:nowrap}#tip.on{opacity:1}
+#keys{position:fixed;left:1rem;bottom:.9rem;display:flex;gap:1rem;pointer-events:none;flex-wrap:wrap;max-width:78%;font-size:1.1rem;text-shadow:0 .12rem .2rem var(--ink),0 0 .4rem var(--ink)}#keys kbd{text-shadow:none}
+#tools{position:fixed;right:max(.9rem,env(safe-area-inset-right));bottom:max(.8rem,env(safe-area-inset-bottom));display:flex;gap:.5rem}#tools button{font-size:1.05rem;padding:.35rem .85rem;background:var(--cream)}#tools .off{opacity:.55;text-decoration:line-through}
+body.touching #hud{justify-content:flex-start;padding-left:max(.8rem,env(safe-area-inset-left))}body.menuup #hud{display:none}body.touching #tools{bottom:auto;top:max(.8rem,env(safe-area-inset-top))}body.touching #tools #bsfx,body.touching #tools #bmus{display:none}
+#touch{display:none}#touch.on{display:block}
+.zone{position:fixed;bottom:0;top:22%;touch-action:none}
+.ring{position:fixed;width:var(--sz);height:var(--sz);margin:calc(var(--sz)/-2);border-radius:50%;background:rgba(42,27,46,.3);border:3px solid rgba(255,244,223,.65);pointer-events:none}.ring i{position:absolute;left:50%;top:50%;width:42%;height:42%;margin:-21%;border-radius:50%;background:rgba(255,244,223,.88)}
+.tb{position:fixed;border-radius:50%;padding:0;touch-action:none;opacity:.9;display:flex;align-items:center;justify-content:center;box-shadow:none;border-width:3px;overflow:hidden;font-weight:900}.tb:active,.tb.dn{transform:scale(.93);box-shadow:none;filter:brightness(1.15)}.tb img{width:74%;height:74%;pointer-events:none}.tb .cd{border-radius:50%}
+.tb.j{background:#6cc7ff}.tb.b{background:var(--red);color:#fff}.tb.m{background:#7fd35c}.tb.p{background:var(--cream)}
+@media (max-width:760px) and (orientation:portrait){.modes{grid-template-columns:1fr;width:24rem}.menu h1{font-size:5rem}.set{grid-template-columns:min(92vw,39rem)}}
+@media (prefers-reduced-motion:reduce){#banner{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"></div>
+<div id="tip" role="status"></div>
+<div id="banner" role="status"></div>
+<div id="keys"></div>
+<div id="touch"></div>
+<div id="ui"></div>
+<div id="tools"><button id="bmenu" type="button" hidden>Menu</button><button id="bsfx" type="button">Sound</button><button id="bmus" type="button">Music</button></div>
+<script src="sim.js"></script>
+<script src="art.js"></script>
+<script src="sound.js"></script>
+<script src="view.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

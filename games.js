@@ -74,5 +74,14 @@ window.GAMES = [
     thumb: "img/gladiator.webp",
     blurb: "Bet pretend coins on random gladiator battles, or pick a gladiator, train up and fight rivals that get harder every time. 1v1 on the same computer or online.",
     controls: "Move: WASD/arrows · Attack: J · Heavy: K · Special: L · Block: Shift · Dodge: Space · 1v1 on one keyboard: P1 WASD + F G H V B, P2 arrows + K L ; , . · Pause: Esc · Music: M"
+  },
+  {
+    id: "goats",
+    title: "Last Goat Standing",
+    by: "eliascapital",
+    url: "goats/",
+    thumb: "img/goats.webp",
+    blurb: "Goats with ridiculous powers fight on floating islands you can eat. Headbutt and bomb your rivals into the clouds. Play the computer, 2 players on one screen, or up to 4 online.",
+    controls: "Move and aim: WASD/arrows · Jump: Space · Headbutt: J · Eat: K · Powers: U and I (hold to aim) · 2 players: P1 WASD + F G R T, P2 arrows + K L I O · Touch and gamepads work too · Pause: Esc · Music: M"
   }
 ];
