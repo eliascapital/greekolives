@@ -83,5 +83,14 @@ window.GAMES = [
     thumb: "img/goats.webp",
     blurb: "Goats with ridiculous powers fight on floating islands you can eat. Headbutt and bomb your rivals into the clouds. Play the computer, 2 players on one screen, or up to 4 online.",
     controls: "Move and aim: WASD/arrows · Jump: Space · Headbutt: J · Eat: K · Powers: U and I (hold to aim) · 2 players: P1 WASD + F G R T, P2 arrows + K L I O · Touch and gamepads work too · Pause: Esc · Music: M"
+  },
+  {
+    id: "tapetown",
+    title: "Tape Town",
+    by: "eliascapital",
+    url: "tapetown/",
+    thumb: "img/tapetown.webp",
+    blurb: "Stick down road tape for a town of toy cars. Join every house to the shops of its own color, untangle the traffic jams, and shoo the cat when it falls asleep on your road. 5 maps.",
+    controls: "Draw roads: drag · Erase: right-drag or 2 · Lights, roundabouts and ramps: 3, 4, 5 · Pause: Space (you can still build) · Fast: F · Music: M · Menu: Esc · Touch works too"
   }
 ];
