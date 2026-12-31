@@ -92,5 +92,14 @@ window.GAMES = [
     thumb: "img/gravityflip.webp",
     blurb: "You are a cat, and cats always land on their feet. Flip gravity to run on floors, walls and ceilings through 28 trap-filled levels, 4 boss chases and an endless run.",
     controls: "Run: WASD/arrows (up and down on walls) · Flip gravity: Space or click · Push against a wall and flip to stand on it · Retry: R · Touch and gamepads work too · Pause: Esc · Music: M"
+  },
+  {
+    id: "tapetown",
+    title: "Tape Town",
+    by: "eliascapital",
+    url: "tapetown/",
+    thumb: "img/tapetown.webp",
+    blurb: "Stick down road tape for a town of toy cars. Join every house to the shops of its own color, untangle the traffic jams, and shoo the cat when it falls asleep on your road. 5 maps.",
+    controls: "Draw roads: drag · Erase: right-drag or 2 · Lights, roundabouts and ramps: 3, 4, 5 · Pause: Space (you can still build) · Fast: F · Music: M · Menu: Esc · Touch works too"
   }
 ];
