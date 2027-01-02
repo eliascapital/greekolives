@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Arrow Climber</title>
+<link rel="icon" href="../img/olive.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700;900&family=Grenze:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#26150f;--page:#f4e4b8;--cream:#fbf1d6;--gold:#f2b632;--red:#d8362a;--blue:#3b5f9e}
+html{font-size:clamp(8.5px,min(1.24vw,2.2vh),20px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#e3c98f;color:var(--ink);font-family:Grenze,Georgia,serif;font-weight:700;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none}
+body{font-size:1.6rem;line-height:1.3}
+canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+h1,h2,.t{font-family:"Grenze Gotisch",Georgia,serif;font-weight:900}
+h1,h2,p{margin:0}h2{font-size:4.2rem;line-height:1}
+button{font:700 1.7rem/1.15 Grenze,Georgia,serif;color:var(--ink);background:var(--cream);border:.22rem solid var(--ink);border-radius:.5rem;padding:.6rem 1.5rem;cursor:pointer;touch-action:manipulation}
+button.go{background:var(--red);color:var(--cream);font-size:2.3rem;padding:.7rem 2.6rem}
+button:active:not(:disabled){transform:translateY(.15rem)}button:disabled{opacity:.45;cursor:default}
+@media (hover:hover){button:hover:not(:disabled){background:var(--gold);color:var(--ink)}}
+button:focus-visible{outline:.3rem solid var(--gold);outline-offset:.15rem}
+#ui{position:fixed;inset:0;overflow:auto;touch-action:pan-y;display:none}#ui.on{display:block}#ui.dim{background:rgba(38,21,15,.6)}
+.wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.3rem;padding:1.6rem 2rem;text-align:center}
+.row{display:flex;gap:1rem;align-items:center;justify-content:center;flex-wrap:wrap}
+.menu{padding:2.6rem 2rem 1.2rem;gap:1rem}
+.logo{font-size:8.6rem;line-height:.8;color:var(--ink);letter-spacing:-.02em}.logo b{font-weight:900;color:var(--cream);background:var(--red);border:.3rem solid var(--ink);padding:0 1.1rem .5rem;margin-right:.5rem;display:inline-block;box-shadow:inset 0 0 0 .35rem var(--gold)}
+.worlds{display:grid;gap:.55rem;width:min(80rem,94vw)}
+.world{display:grid;grid-template-columns:19rem 1fr;gap:1.2rem;align-items:center;background:var(--c);color:var(--k);border:.25rem solid var(--ink);border-radius:.6rem;padding:.45rem 1.2rem;text-align:left}
+.world .t{font-size:2.7rem;line-height:1}
+.lv{display:grid;grid-template-columns:repeat(3,1fr) 1.25fr;gap:.8rem}
+.lv button{padding:.45rem .4rem;min-height:4.9rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25rem;line-height:1.05}
+.lv button.boss{background:var(--ink);color:var(--gold)}.lv button.new{background:var(--gold)}
+.pips{display:flex;gap:.35rem}.pips i{width:.95rem;height:1.2rem;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;border:.16rem solid var(--ink);opacity:.45}.pips i.on{background:var(--gold);opacity:1}.boss .pips i{border-color:var(--gold)}
+.new .pips i.on{background:var(--red)}
+.hoods{display:grid;grid-template-columns:repeat(4,1fr);gap:.9rem;width:min(64rem,94vw)}
+.hood{display:flex;flex-direction:column;align-items:center;gap:.1rem;padding:.5rem}.hood canvas{width:7rem;height:7rem}.hood.on{background:var(--gold)}.hood small{font-size:1.35rem}
+.panel{background:var(--page);border:.3rem solid var(--ink);box-shadow:inset 0 0 0 .5rem var(--page),inset 0 0 0 .75rem var(--gold);border-radius:.6rem;padding:2.4rem 3.2rem;display:flex;flex-direction:column;gap:1.2rem;align-items:center;max-width:66rem}
+.leaves{display:flex;gap:1rem}.leaves canvas{width:5rem;height:6rem}
+.stat{display:flex;gap:2.6rem}.stat b{display:block;font:900 2.8rem/1 "Grenze Gotisch",Georgia,serif}
+.help{display:grid;grid-template-columns:auto 1fr;gap:.5rem 1.5rem;text-align:left;align-items:baseline}.help b{color:#a52118}
+#hud{position:fixed;left:max(1rem,env(safe-area-inset-left));top:max(.7rem,env(safe-area-inset-top));display:none;gap:1.3rem;align-items:center;pointer-events:none;background:var(--ink);color:var(--cream);border-radius:.5rem;padding:.4rem 1.1rem;font-size:1.6rem}#hud.on{display:flex}#hud canvas{height:2.2rem;width:auto;display:block}
+#tools{position:fixed;right:max(1rem,env(safe-area-inset-right));top:max(.7rem,env(safe-area-inset-top));display:flex;gap:.6rem}#tools button{font-size:1.35rem;padding:.4rem .9rem}#tools .off{opacity:.6;text-decoration:line-through}body.playing #tools .s{display:none}
+#tip{position:fixed;left:50%;transform:translateX(-50%);bottom:.5rem;background:var(--cream);border:.22rem solid var(--ink);border-radius:.5rem;padding:.25rem 1.2rem;font-size:1.65rem;pointer-events:none;opacity:0;transition:opacity .25s;text-align:center;width:max-content;max-width:94vw}#tip.on{opacity:1}body.touching #tip{bottom:auto;top:4.4rem}
+#banner{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%) scale(.9);text-align:center;font:900 5.4rem/1 "Grenze Gotisch",Georgia,serif;color:var(--ink);background:var(--page);border:.3rem solid var(--ink);box-shadow:inset 0 0 0 .3rem var(--gold);padding:1rem 3rem 1.5rem;pointer-events:none;opacity:0;transition:opacity .2s,transform .2s}#banner.on{opacity:1;transform:translate(-50%,-50%)}#banner small{display:block;font:700 1.9rem Grenze,Georgia,serif;margin-top:.5rem}
+#touch{position:fixed;inset:0;display:none;pointer-events:none}#touch.on{display:block}
+.ring{position:absolute;width:14rem;height:14rem;margin:-7rem;border-radius:50%;background:rgba(38,21,15,.18);border:.25rem solid rgba(251,241,214,.75)}.ring i{position:absolute;left:50%;top:50%;width:6rem;height:6rem;margin:-3rem;border-radius:50%;background:rgba(251,241,214,.6);border:.2rem solid var(--ink)}
+.jb{position:absolute;right:max(3rem,env(safe-area-inset-right));bottom:3.4rem;width:12rem;height:12rem;border-radius:50%;background:rgba(216,54,42,.55);border:.3rem solid var(--cream);color:var(--cream);display:grid;place-items:center;font-size:2.4rem}.jb.dn{transform:scale(.92)}
+@media (max-width:760px) and (orientation:portrait){.world{grid-template-columns:1fr}.hoods{grid-template-columns:repeat(2,1fr)}.logo{font-size:7rem}}
+@media (prefers-reduced-motion:reduce){#banner,#tip{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"></div>
+<div id="touch"><div class="ring"><i></i></div><div class="jb">Jump</div></div>
+<div id="tip" role="status"></div>
+<div id="banner" role="status"></div>
+<div id="ui"></div>
+<div id="tools"><button id="bsfx" class="s" type="button">Sound</button><button id="bmus" class="s" type="button">Music</button><button id="bpause" type="button" hidden>Pause</button></div>
+<script src="sim.js"></script>
+<script src="levels.js"></script>
+<script src="art.js"></script>
+<script src="sound.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
