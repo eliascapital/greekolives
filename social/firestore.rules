@@ -1,0 +1,347 @@
+rules_version = '2';
+
+// Greek Olives: who can do what with accounts, friends, chat, teams, gifts and admin tools.
+// Paste this whole file into Firebase > Firestore Database > Rules, then press Publish.
+// The website's code can be changed by anyone in their own browser, so everything that
+// matters (bans, mutes, admin powers, the word filter, olives) is checked here on the server.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function modPath(uid) { return /databases/$(database)/documents/mod/$(uid); }
+    function banned() { return exists(modPath(me())) && get(modPath(me())).data.bannedUntil > request.time; }
+    function muted() { return exists(modPath(me())) && get(modPath(me())).data.mutedUntil > request.time; }
+    // A signed-in player with a profile who is not banned.
+    function active() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(me())) && !banned();
+    }
+    function staffPath(uid) { return /databases/$(database)/documents/staff/$(uid); }
+    function isStaff() { return signedIn() && exists(staffPath(me())) && !banned(); }
+    function isOwner() { return isStaff() && get(staffPath(me())).data.role == 'owner'; }
+    // Admins can act on players. Only the owner can act on other admins. Nobody acts on themselves.
+    function canModerate(uid) { return uid != me() && isStaff() && (!exists(staffPath(uid)) || isOwner()); }
+    function settingOn(key) {
+      let p = /databases/$(database)/documents/site/settings;
+      return !exists(p) || get(p).data[key] == true;
+    }
+    // One new message, request, team or report per second. The key ties the slot to one document.
+    function paced(key) {
+      let r = getAfter(/databases/$(database)/documents/rate/$(me())).data;
+      return r.at == request.time && r.key == key;
+    }
+
+    // ---------- friends ----------
+    function pairId(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function friendPath(id) { return /databases/$(database)/documents/friendships/$(id); }
+    function areFriends(a, b) {
+      return exists(friendPath(pairId(a, b))) && get(friendPath(pairId(a, b))).data.status == 'accepted';
+    }
+
+    // ---------- the word filter ----------
+    function squash(t) {
+      return t.lower().replace('[@4]', 'a').replace('3', 'e').replace('[1!|]', 'i').replace('0', 'o').replace('[$5]', 's').replace('7', 't');
+    }
+    function cleanWords(t) {
+      return !squash(t).matches('(?s).*(f+[ ._*-]*[uv]+[ ._*-]*c+[ ._*-]*k|s+h+[i*]+t+|b+[i*]+t+c+h|c+u+n+t+|n+[i*]+g+(g+e*r|g+a)|f+a+g+(g|o+t)|r+e+t+a+r+d|w+h+o+r+e|s+l+u+t|p+o+r+n|p+u+s+s+y|d+i+c+k+h|a+s+s+h+o+l|b+a+s+t+a+r+d|\\bk+y+s\\b|kill (yo)?ur ?self|\\brap(e|ist)\\b|\\bsex|\\bcock\\b|\\bdick\\b|\\bpenis|\\bvagina|\\bhentai|\\bnudes?\\b|\\bnazi|\\bhitler).*');
+    }
+    // No links, emails, phone numbers or other apps, so nobody is led off the site.
+    function noContact(t) {
+      return !t.lower().matches('(?s).*(https?:|www[.]|[a-z0-9-][.](com|net|org|io|gg|co|me|tv|ly|xyz|app|dev)\\b|[^ ]@[^ ]+[.]|snapchat|discord|instagram|whatsapp|telegram).*')
+        && !t.matches('(?s).*[0-9][0-9 ().-]{5,}[0-9].*');
+    }
+    function cleanText(t, max) {
+      return t is string && t.size() >= 1 && t.size() <= max && t.matches('(?s).*[^ \\n\\r\\t].*')
+        && !t.matches('(?s).*[\\n\\r].*') && cleanWords(t) && noContact(t);
+    }
+
+    // ---------- accounts ----------
+    match /users/{uid} {
+      allow get: if signedIn();
+      allow list: if isStaff() && request.query.limit <= 50;
+      allow create: if signedIn() && uid == me() && settingOn('signups')
+        && request.resource.data.keys().hasOnly(['name', 'colour', 'hat', 'hatGift', 'created'])
+        && request.resource.data.name is string
+        && request.resource.data.name.matches('[A-Za-z0-9_]{3,16}')
+        && cleanWords(request.resource.data.name)
+        && request.auth.token.email == request.resource.data.name.lower() + '@players.greekolives.example'
+        && getAfter(/databases/$(database)/documents/names/$(request.resource.data.name.lower())).data.uid == uid
+        && validColour(request.resource.data.colour)
+        && request.resource.data.hat == '' && request.resource.data.hatGift == ''
+        && request.resource.data.created == request.time;
+      // You can recolour your olive and wear a hat you were really given.
+      allow update: if active() && uid == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['colour', 'hat', 'hatGift'])
+        && validColour(request.resource.data.colour)
+        && (request.resource.data.hat == '' && request.resource.data.hatGift == '' || ownsHat(request.resource.data));
+      // Admins can replace a bad name.
+      allow update: if canModerate(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && request.resource.data.name.matches('Olive[0-9]{4}');
+      allow delete: if active() && uid == me() && !exists(staffPath(uid));
+    }
+    function validColour(c) { return c is int && c >= 0 && c <= 7; }
+    function ownsHat(d) {
+      let g = get(/databases/$(database)/documents/gifts/$(d.hatGift)).data;
+      return g.to == me() && g.opened == true && g.item == d.hat;
+    }
+
+    match /names/{name} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == me()
+        && request.auth.token.email == name + '@players.greekolives.example'
+        && existsAfter(/databases/$(database)/documents/users/$(me()));
+      allow delete: if active() && resource.data.uid == me()
+        && !existsAfter(/databases/$(database)/documents/users/$(me()));
+    }
+
+    match /rate/{uid} {
+      allow read, delete: if signedIn() && uid == me();
+      allow create, update: if signedIn() && uid == me()
+        && request.resource.data.keys().hasOnly(['at', 'key'])
+        && request.resource.data.key is string && request.resource.data.key.size() < 200
+        && request.resource.data.at == request.time
+        && (resource == null || request.time > resource.data.at + duration.value(1, 's'));
+    }
+
+    // Who is online and what they are playing: friends only.
+    match /presence/{uid} {
+      allow get: if signedIn() && (uid == me() || areFriends(uid, me()) || isStaff());
+      allow create, update: if active() && uid == me()
+        && request.resource.data.keys().hasOnly(['at', 'game'])
+        && request.resource.data.at == request.time
+        && request.resource.data.game.matches('[a-z0-9-]{0,32}');
+      allow delete: if signedIn() && uid == me();
+    }
+
+    match /friendships/{id} {
+      function members() { return resource.data.users; }
+      function other(d) { return d.users[0] == me() ? d.users[1] : d.users[0]; }
+      allow get: if signedIn() && (resource == null || me() in members());
+      allow list: if signedIn() && me() in members();
+      allow create: if active()
+        && request.resource.data.keys().hasOnly(['users', 'from', 'status', 'at', 'last'])
+        && request.resource.data.users.size() == 2 && me() in request.resource.data.users
+        && request.resource.data.users[0] < request.resource.data.users[1]
+        && id == request.resource.data.users[0] + '_' + request.resource.data.users[1]
+        && request.resource.data.from == me()
+        && request.resource.data.status in ['pending', 'blocked']
+        && request.resource.data.at == request.time
+        && request.resource.data.last == null
+        && exists(/databases/$(database)/documents/users/$(other(request.resource.data)))
+        && paced(id);
+      // Say yes to a request someone sent you.
+      allow update: if active() && me() in members()
+        && resource.data.status == 'pending' && resource.data.from != me()
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      // Block someone.
+      allow update: if active() && me() in members() && resource.data.status != 'blocked'
+        && request.resource.data.status == 'blocked' && request.resource.data.from == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'from']);
+      // Note that there is a new message.
+      allow update: if active() && me() in members() && resource.data.status == 'accepted' && lastOk();
+      allow delete: if active() && me() in members()
+        && (resource.data.status != 'blocked' || resource.data.from == me());
+    }
+    function lastOk() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last'])
+        && request.resource.data.last.keys().hasOnly(['by', 'at'])
+        && request.resource.data.last.by == me() && request.resource.data.last.at == request.time;
+    }
+
+    // ---------- teams ----------
+    function teamPath(id) { return /databases/$(database)/documents/teams/$(id); }
+    match /teams/{id} {
+      allow get: if signedIn() && (me() in resource.data.members || isStaff()
+        || exists(/databases/$(database)/documents/invites/$(id + '_' + me())));
+      allow list: if signedIn() && me() in resource.data.members;
+      allow create: if active() && paced(id)
+        && request.resource.data.keys().hasOnly(['name', 'colour', 'owner', 'members', 'at', 'last'])
+        && cleanText(request.resource.data.name, 20) && request.resource.data.name.size() >= 3
+        && validColour(request.resource.data.colour)
+        && request.resource.data.owner == me() && request.resource.data.members == [me()]
+        && request.resource.data.at == request.time && request.resource.data.last == null;
+      // Join with an invite (which is used up).
+      allow update: if active() && !(me() in resource.data.members) && resource.data.members.size() < 20
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+        && request.resource.data.members == resource.data.members.concat([me()])
+        && exists(/databases/$(database)/documents/invites/$(id + '_' + me()))
+        && !existsAfter(/databases/$(database)/documents/invites/$(id + '_' + me()));
+      // Leave.
+      allow update: if signedIn() && me() in resource.data.members && resource.data.owner != me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+        && request.resource.data.members == resource.data.members.removeAll([me()]);
+      // The owner can remove people.
+      allow update: if active() && resource.data.owner == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+        && resource.data.members.hasAll(request.resource.data.members)
+        && request.resource.data.members.size() < resource.data.members.size()
+        && me() in request.resource.data.members;
+      allow update: if active() && me() in resource.data.members && lastOk();
+      allow delete: if active() && resource.data.owner == me() || isStaff();
+    }
+
+    match /invites/{id} {
+      allow get, list: if signedIn() && (resource.data.to == me() || resource.data.from == me());
+      allow create: if active() && paced(id)
+        && request.resource.data.keys().hasOnly(['team', 'teamName', 'to', 'from', 'at'])
+        && id == request.resource.data.team + '_' + request.resource.data.to
+        && request.resource.data.from == me() && request.resource.data.at == request.time
+        && get(teamPath(request.resource.data.team)).data.owner == me()
+        && get(teamPath(request.resource.data.team)).data.name == request.resource.data.teamName
+        && !(request.resource.data.to in get(teamPath(request.resource.data.team)).data.members)
+        && areFriends(me(), request.resource.data.to);
+      allow delete: if signedIn() && (resource.data.to == me() || resource.data.from == me());
+    }
+
+    // ---------- chat ----------
+    // f_<friendship id> is a chat between two friends, t_<team id> is a team chat.
+    function inChat(chat) {
+      return chat[0:2] == 'f_'
+        ? (get(friendPath(chat[2:chat.size()])).data.status == 'accepted' && me() in get(friendPath(chat[2:chat.size()])).data.users)
+        : (chat[0:2] == 't_' && me() in get(teamPath(chat[2:chat.size()])).data.members);
+    }
+    match /chats/{chat}/messages/{msg} {
+      allow read: if active() && inChat(chat);
+      allow create: if active() && !muted() && (settingOn('chat') || isStaff()) && inChat(chat) && paced(msg)
+        && request.resource.data.keys().hasOnly(['uid', 'text', 'at'])
+        && request.resource.data.uid == me() && request.resource.data.at == request.time
+        && cleanText(request.resource.data.text, 200);
+      // Take back your own message. Admins can remove any message (they only see reported ones).
+      allow delete: if active() && resource.data.uid == me() || isStaff();
+    }
+
+    // ---------- reports ----------
+    // A reported message is copied exactly, so nobody can fake what somebody said.
+    match /reports/{id} {
+      allow read, delete: if isStaff();
+      allow create: if active() && paced(id)
+        && request.resource.data.keys().hasOnly(['from', 'about', 'chat', 'msg', 'text', 'why', 'at'])
+        && request.resource.data.from == me() && request.resource.data.about != me()
+        && request.resource.data.at == request.time
+        && request.resource.data.why in ['mean', 'rude words', 'private info', 'spam', 'bad name', 'other']
+        && id == me() + '_' + request.resource.data.about + '_' + request.resource.data.msg
+        && (request.resource.data.msg == '' && request.resource.data.chat == '' && request.resource.data.text == ''
+              && exists(/databases/$(database)/documents/users/$(request.resource.data.about))
+            || realMessage(request.resource.data));
+    }
+    function realMessage(d) {
+      let m = get(/databases/$(database)/documents/chats/$(d.chat)/messages/$(d.msg)).data;
+      return inChat(d.chat) && m.uid == d.about && m.text == d.text;
+    }
+
+    // ---------- olives and gifts ----------
+    function price(item) {
+      return {'flower': 10, 'party': 20, 'shades': 30, 'phones': 40, 'cap': 60, 'wizard': 90, 'crown': 150, 'halo': 300}[item];
+    }
+    match /wallets/{uid} {
+      allow get: if signedIn() && uid == me();
+      allow create: if signedIn() && uid == me()
+        && !exists(/databases/$(database)/documents/users/$(uid)) && existsAfter(/databases/$(database)/documents/users/$(uid))
+        && request.resource.data.keys().hasOnly(['olives', 'daily', 'gift'])
+        && request.resource.data.olives == 50 && request.resource.data.daily == request.time && request.resource.data.gift == '';
+      // Daily olives: 20, once every 20 hours.
+      allow update: if active() && uid == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['olives', 'daily'])
+        && request.resource.data.olives == resource.data.olives + 20
+        && request.resource.data.daily == request.time
+        && request.time > resource.data.daily + duration.value(20, 'h');
+      // Pay for a gift.
+      allow update: if active() && uid == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['olives', 'gift'])
+        && request.resource.data.olives is int
+        && request.resource.data.olives >= 0 && request.resource.data.olives < resource.data.olives;
+      // Open a gift that has olives inside (only admins can send those).
+      allow update: if active() && uid == me() && opensGift(request.resource.data.gift)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['olives', 'gift'])
+        && request.resource.data.olives == resource.data.olives + get(giftPath(request.resource.data.gift)).data.olives;
+      allow delete: if signedIn() && uid == me() && !existsAfter(/databases/$(database)/documents/users/$(uid));
+    }
+    function giftPath(id) { return /databases/$(database)/documents/gifts/$(id); }
+    function opensGift(id) {
+      return get(giftPath(id)).data.to == me() && get(giftPath(id)).data.opened == false
+        && getAfter(giftPath(id)).data.opened == true;
+    }
+    match /gifts/{id} {
+      allow read: if signedIn() && (resource.data.to == me() || resource.data.from == me());
+      function base(d) {
+        return d.keys().hasOnly(['from', 'to', 'item', 'olives', 'at', 'opened', 'staff'])
+          && d.from == me() && d.at == request.time && d.opened == false
+          && exists(/databases/$(database)/documents/users/$(d.to));
+      }
+      function paid(d) {
+        let before = get(/databases/$(database)/documents/wallets/$(me())).data;
+        let after = getAfter(/databases/$(database)/documents/wallets/$(me())).data;
+        return after.gift == id && after.olives == before.olives - price(d.item);
+      }
+      allow create: if active() && base(request.resource.data)
+        && request.resource.data.staff == false && request.resource.data.olives == 0
+        && (request.resource.data.to == me() || areFriends(me(), request.resource.data.to))
+        && paid(request.resource.data);
+      allow create: if isStaff() && base(request.resource.data)
+        && request.resource.data.staff == true
+        && request.resource.data.olives is int && request.resource.data.olives >= 0 && request.resource.data.olives <= 1000
+        && (request.resource.data.item == '' && request.resource.data.olives > 0 || price(request.resource.data.item) > 0);
+      allow update: if active() && resource.data.to == me() && resource.data.opened == false
+        && request.resource.data.opened == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['opened'])
+        && (resource.data.olives == 0 || getAfter(/databases/$(database)/documents/wallets/$(me())).data.gift == id);
+    }
+
+    // ---------- admin ----------
+    match /staff/{uid} {
+      allow get: if signedIn() && (uid == me() || isStaff());
+      allow list: if isStaff();
+      allow create: if isOwner() && uid != me() && request.resource.data.keys().hasOnly(['role'])
+        && request.resource.data.role == 'admin'
+        && exists(/databases/$(database)/documents/users/$(uid));
+      // The very first owner, using the secret owner code.
+      allow create: if active() && uid == me() && request.resource.data.keys().hasOnly(['role'])
+        && request.resource.data.role == 'owner'
+        && !exists(/databases/$(database)/documents/private/owner)
+        && getAfter(/databases/$(database)/documents/private/owner).data.uid == me();
+      allow delete: if isOwner() && uid != me();
+    }
+    // Works once: after somebody has claimed it, the code does nothing.
+    match /private/owner {
+      allow create: if active() && request.resource.data.keys().hasOnly(['uid', 'code'])
+        && request.resource.data.uid == me()
+        && hashing.sha256(request.resource.data.code).toHexString().lower() == '55ea1b9ab2708f295a193d971f77a066344031fc92bff5166c923ea3cb6a8d22'
+        && getAfter(staffPath(me())).data.role == 'owner';
+    }
+
+    match /mod/{uid} {
+      allow get: if signedIn() && (uid == me() || isStaff());
+      allow create, update: if canModerate(uid)
+        && request.resource.data.keys().hasOnly(['mutedUntil', 'bannedUntil', 'by', 'at'])
+        && request.resource.data.mutedUntil is timestamp && request.resource.data.bannedUntil is timestamp
+        && request.resource.data.by == me() && request.resource.data.at == request.time;
+    }
+
+    match /site/settings {
+      allow read: if true;
+      allow create, update: if isStaff()
+        && request.resource.data.keys().hasOnly(['chat', 'signups'])
+        && request.resource.data.chat is bool && request.resource.data.signups is bool;
+    }
+
+    // Messages from the admins to everyone, and to one player.
+    match /announcements/{id} {
+      allow get: if true;
+      allow list: if request.query.limit <= 3;
+      allow create: if isStaff() && request.resource.data.keys().hasOnly(['text', 'by', 'at'])
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
+        && request.resource.data.by == me() && request.resource.data.at == request.time;
+      allow delete: if isStaff();
+    }
+    match /notices/{id} {
+      allow read, delete: if signedIn() && resource.data.to == me();
+      allow create: if isStaff() && request.resource.data.keys().hasOnly(['to', 'text', 'at'])
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 300
+        && request.resource.data.at == request.time;
+    }
+  }
+}
