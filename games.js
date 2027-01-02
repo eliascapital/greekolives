@@ -101,5 +101,14 @@ window.GAMES = [
     thumb: "img/tapetown.webp",
     blurb: "Stick down road tape for a town of toy cars. Join every house to the shops of its own color, untangle the traffic jams, and shoo the cat when it falls asleep on your road. 5 maps.",
     controls: "Draw roads: drag · Erase: right-drag or 2 · Lights, roundabouts and ramps: 3, 4, 5 · Pause: Space (you can still build) · Fast: F · Music: M · Menu: Esc · Touch works too"
+  },
+  {
+    id: "arrowclimber",
+    title: "Arrow Climber",
+    by: "eliascapital",
+    url: "arrowclimber/",
+    thumb: "img/arrowclimber.webp",
+    blurb: "Your arrows are your ladder. Shoot them into wood to make steps and ropes, and climb a storybook tower of traps, giant snails and rabbit archers. 12 levels, 4 bosses and an endless climb.",
+    controls: "Move: A/D or ←/→ · Jump: Space/W · Shoot: click · On a rope: W/S climb, A/D swing, Space to leap · No mouse: J and K shoot · Retry floor: R · Touch and gamepads work too · Pause: Esc · Music: M"
   }
 ];
